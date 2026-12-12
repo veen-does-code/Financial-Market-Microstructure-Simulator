@@ -225,6 +225,7 @@ class EngineRuntime:
 
     def pause(self) -> SimulationView:
         self.status = SimulationStatus.PAUSED
+        self._dirty = True
         return self.simulation()
 
     def reset(self) -> SimulationView:
@@ -243,6 +244,7 @@ class EngineRuntime:
 
     def set_speed(self, multiplier: float) -> SimulationView:
         self.speed = multiplier
+        self._dirty = True
         return self.simulation()
 
     def scenario(self, name: ScenarioName) -> None:
