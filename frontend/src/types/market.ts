@@ -1,7 +1,7 @@
 export type Side = 'BUY'|'SELL';
 export type OrderRequest = {symbol:string;side:Side;type:'MARKET'|'LIMIT';quantity:number;limit_price?:string};
 export type Level = {price:string;quantity:number};
-export type Book = {simulation_status?: string; speed?: number; mode?: string;bids:Level[];asks:Level[];spread?:string};
+export type Book = {simulation_status?: string; speed?: number; mode?: string;bids:Level[];asks:Level[];spread?:string|null;last_trade_price?:string|null};
 export type Trade = {trade_id:string;price:string;quantity:number;side?:Side;timestamp:string};
 export type Order = OrderRequest & {order_id:string;status:string;filled_quantity?:number};
 export type Payloads = {book_snapshot:Book;trade:Trade;order_update:ExplainedOrder;metrics_update:Record<string,unknown>;scenario_update:Record<string,unknown>;fill_explanation:Record<string,unknown>};
