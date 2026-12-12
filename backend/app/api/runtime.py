@@ -1,4 +1,4 @@
-"""Fixture-backed runtime until M1/M2/M5 supply their Python interfaces.
+"""Fixture-backed runtime for frontend contract testing.
 
 The stub never creates fills or changes book prices. It is a transport contract
 for the frontend, not an exchange simulation.
@@ -50,6 +50,7 @@ class StubRuntime:
             speed=self.speed,
             bids=[PriceLevel(price="99.95", quantity=120), PriceLevel(price="99.90", quantity=80)],
             asks=[PriceLevel(price="100.05", quantity=100), PriceLevel(price="100.10", quantity=75)],
+            spread="0.10",
             last_trade_price="100.00",
         )
 
@@ -131,3 +132,7 @@ class StubRuntime:
                 if "run_id" in payload:
                     payload["run_id"] = self.run_id
                 self.broadcaster.publish(fixture["event"], self.run_id, payload)
+
+    def tick(self) -> None:
+        if self.status is SimulationStatus.RUNNING:
+            self.broadcaster.publish("book_snapshot", self.run_id, self.market().model_dump(mode="json"))

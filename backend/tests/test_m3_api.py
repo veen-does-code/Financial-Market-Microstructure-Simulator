@@ -9,7 +9,7 @@ from app.main import create_app
 
 class BackendContractTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.client_context = TestClient(create_app())
+        self.client_context = TestClient(create_app(mode="stub"))
         self.client = self.client_context.__enter__()
 
     def tearDown(self) -> None:
@@ -103,6 +103,78 @@ class BackendContractTests(unittest.TestCase):
         )
         self.assertEqual(preflight.status_code, 200)
         self.assertEqual(preflight.headers["access-control-allow-origin"], "http://localhost:5173")
+
+
+class EngineIntegrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client_context = TestClient(create_app(mode="engine"))
+        self.client = self.client_context.__enter__()
+
+    def tearDown(self) -> None:
+        self.client_context.__exit__(None, None, None)
+
+    def test_market_buy_sweeps_real_book_and_broadcasts_real_trades(self) -> None:
+        with self.client.websocket_connect("/ws/market") as socket:
+            initial = socket.receive_json()
+            self.assertEqual(initial["payload"]["mode"], "engine")
+            self.assertEqual(initial["payload"]["spread"], "0.10")
+            response = self.client.post(
+                "/api/v1/orders", json={"side": "BUY", "type": "MARKET", "quantity": 110}
+            )
+            self.assertEqual(response.status_code, 201)
+            order = response.json()
+            self.assertEqual(order["status"], "FILLED")
+            self.assertEqual(
+                [(fill["price"], fill["quantity"]) for fill in order["fills"]],
+                [("100.05", 100), ("100.10", 10)],
+            )
+            first, second, update = [socket.receive_json() for _ in range(3)]
+            self.assertEqual([first["event"], second["event"], update["event"]],
+                             ["trade", "trade", "order_update"])
+            self.assertEqual(update["payload"]["order_id"], order["order_id"])
+            market = self.client.get("/api/v1/market").json()
+            self.assertEqual(market["asks"], [{"price": "100.10", "quantity": 65}])
+            self.assertEqual(market["last_trade_price"], "100.10")
+
+    def test_user_maker_fill_cancel_and_exchange_limits(self) -> None:
+        bad_tick = self.client.post(
+            "/api/v1/orders",
+            json={"side": "BUY", "type": "LIMIT", "quantity": 1, "limit_price": "99.955"},
+        )
+        self.assertEqual(bad_tick.status_code, 422)
+        resting = self.client.post(
+            "/api/v1/orders",
+            json={"side": "BUY", "type": "LIMIT", "quantity": 5, "limit_price": "99.96"},
+        ).json()
+        self.assertEqual(resting["status"], "ACCEPTED")
+        sell = self.client.post(
+            "/api/v1/orders", json={"side": "SELL", "type": "MARKET", "quantity": 3}
+        ).json()
+        self.assertEqual(sell["fills"][0]["price"], "99.96")
+        maker = self.client.get(f"/api/v1/orders/{resting['order_id']}").json()
+        self.assertEqual(maker["status"], "PARTIALLY_FILLED")
+        self.assertEqual(maker["filled_quantity"], 3)
+        self.assertEqual(maker["fills"][0]["price"], "99.96")
+        self.assertEqual(
+            self.client.delete(f"/api/v1/orders/{resting['order_id']}").json()["status"],
+            "CANCELLED",
+        )
+        self.assertEqual(self.client.delete("/api/v1/orders/missing").status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/v1/orders/{resting['order_id']}").status_code, 409)
+
+    def test_scenarios_wait_for_m2_and_reset_restores_seed_book(self) -> None:
+        response = self.client.post("/api/v1/scenarios/FLASH_CRASH")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("M2", response.json()["detail"])
+        original_run = self.client.get("/api/v1/market").json()["run_id"]
+        self.client.post(
+            "/api/v1/orders", json={"side": "BUY", "type": "MARKET", "quantity": 10}
+        )
+        reset = self.client.post("/api/v1/simulation/reset").json()
+        self.assertNotEqual(reset["run_id"], original_run)
+        self.assertEqual(reset["status"], "PAUSED")
+        self.assertEqual(self.client.get("/api/v1/market").json()["asks"][0],
+                         {"price": "100.05", "quantity": 100})
 
 
 if __name__ == "__main__":

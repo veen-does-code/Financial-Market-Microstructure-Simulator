@@ -1,8 +1,9 @@
 # M3 API contract draft (Pranav)
 
-This draft describes the working stub on `pranav/ws-broadcaster`. Review its field
-names with M1, M2, M4 and M5 before merging or replacing the stub with live
-components. The fixture file is `backend/fixtures/ws_events.json`.
+This draft describes the engine-backed API on `pranav/ws-broadcaster`. Review its
+payload field names with M2, M4 and M5 before merging their components. Set
+`BACKEND_MODE=stub` for the fixture-backed server; the default is `engine`.
+The fixture file is `backend/fixtures/ws_events.json`.
 
 ## REST
 
@@ -46,23 +47,30 @@ message follows:
 
 Events are `book_snapshot`, `trade`, `order_update`, `metrics_update`,
 `scenario_update`, and `fill_explanation`. The fixture file contains one sample
-of each. Prices are decimal strings and quantities are integers. In the stub,
-starting the simulation emits the five non-snapshot samples once, then a static
-top-of-book snapshot every 200 ms. Live trade and order events will be sent
-immediately; live book snapshots should be capped at 5–10 Hz and 10 levels per
-side. A slow WebSocket client is disconnected instead of silently losing
-events.
+of each. Prices are decimal strings and quantities are integers. The real
+engine now supplies book snapshots, trades and order updates. Starting the
+stub emits the five non-snapshot samples once, then static snapshots every
+200 ms. Snapshots are capped at 5 Hz and 10 levels per side; real trade and
+order events are sent immediately. A slow WebSocket client is disconnected
+instead of silently losing events.
 
-## Current stub and integration handoffs
+## Current implementation and integration handoffs
 
-`GET /api/v1/market` includes `"mode":"stub"`. The stub accepts limit orders
-and returns market orders as `UNFILLED`. It does not match orders, create fills,
-or change the book; the sample trade stream is explicitly fixture data. It
-exists to let M4 build the frontend against real HTTP and WebSocket routes.
+`GET /api/v1/market` includes `"mode":"engine"` by default. M1's engine matches
+orders with integer ticks (0.01 per tick), and M3 converts prices to decimal
+strings at the API boundary. The book is seeded at reset. User order fills and
+maker updates come from actual engine trades. Start, pause and speed currently
+control only the clock and snapshot stream; autonomous agents, scenarios and
+live metrics still require M2's integration. Scenario triggers return `503`
+until then. Live fill explanations still require M5.
 
-- **M1 (Aashir):** confirm the `Order`, `SubmitResult`, `Trade`, and execution
-  trace fields, integer tick size, order ID ownership, and cancel result. M3
-  will adapt those objects to `OrderView` and event payloads.
+With `BACKEND_MODE=stub`, the fixture server accepts limit orders and returns
+market orders as `UNFILLED`. It does not match orders, create fills or change
+the book; its sample trade stream is explicitly fixture data. It exists to let
+M4 build the frontend against stable HTTP and WebSocket routes.
+
+- **M1 (Aashir):** the merged `Engine`, `NewOrder`, `SubmitResult`, `Trade`,
+  `ExecutionTrace`, `CancelResult` and `TICK_SIZE` are wired through M3's adapter.
 - **M2:** confirm the market and per-order metrics output, including nulls when
   a mid-price or VWAP is unavailable. M3 will serialize prices at the boundary.
 - **M4:** check the fixture and schema field names against TypeScript types;

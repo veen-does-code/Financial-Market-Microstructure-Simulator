@@ -11,6 +11,7 @@
       "speed": 1.0,
       "bids": [{"price": "99.95", "quantity": 120}, {"price": "99.90", "quantity": 80}],
       "asks": [{"price": "100.05", "quantity": 100}, {"price": "100.10", "quantity": 75}],
+      "spread": "0.10",
       "last_trade_price": "100.00"
     }
   },

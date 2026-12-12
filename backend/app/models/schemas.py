@@ -9,7 +9,9 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, Field, field_serializer, model_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
+
+from app.engine import TICK_SIZE
 
 
 class Side(StrEnum):
@@ -48,6 +50,13 @@ class OrderRequest(BaseModel):
     type: OrderType
     quantity: int = Field(gt=0, strict=True)
     limit_price: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+    @field_validator("limit_price")
+    @classmethod
+    def validate_tick_size(cls, value: Decimal | None) -> Decimal | None:
+        if value is not None and value / TICK_SIZE != (value / TICK_SIZE).to_integral_value():
+            raise ValueError(f"limit_price must be a multiple of {TICK_SIZE}")
+        return value
 
     @model_validator(mode="after")
     def validate_limit_price(self) -> "OrderRequest":
@@ -110,9 +119,10 @@ class MarketView(BaseModel):
     speed: float
     bids: list[PriceLevel]
     asks: list[PriceLevel]
+    spread: Decimal | None = None
     last_trade_price: Decimal | None = None
 
-    @field_serializer("last_trade_price", when_used="json")
+    @field_serializer("spread", "last_trade_price", when_used="json")
     def serialize_price(self, value: Decimal | None) -> str | None:
         return str(value) if value is not None else None
 

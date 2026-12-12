@@ -11,28 +11,28 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import orders, scenarios, simulation
+from app.api.engine_runtime import EngineRuntime
 from app.api.runtime import StubRuntime
-from app.models.schemas import SimulationStatus
 from app.realtime.broadcaster import Broadcaster
 
 
-async def _fixture_loop(runtime: StubRuntime) -> None:
-    """Provide live contract samples while the engine and agents are pending."""
+async def _market_loop(runtime: StubRuntime | EngineRuntime) -> None:
+    """Send capped snapshots; the real simulation loop will plug in here."""
     while True:
         await asyncio.sleep(0.2)
-        if runtime.status is SimulationStatus.RUNNING:
-            runtime.broadcaster.publish(
-                "book_snapshot", runtime.run_id, runtime.market().model_dump(mode="json")
-            )
+        runtime.tick()
 
 
-def create_app() -> FastAPI:
+def create_app(mode: str | None = None) -> FastAPI:
     broadcaster = Broadcaster()
-    runtime = StubRuntime(broadcaster)
+    selected_mode = mode or os.getenv("BACKEND_MODE", "engine")
+    if selected_mode not in ("engine", "stub"):
+        raise ValueError("BACKEND_MODE must be 'engine' or 'stub'")
+    runtime = EngineRuntime(broadcaster) if selected_mode == "engine" else StubRuntime(broadcaster)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        task = asyncio.create_task(_fixture_loop(runtime))
+        task = asyncio.create_task(_market_loop(runtime))
         try:
             yield
         finally:
