@@ -1,5 +1,11 @@
-"""Matching engine and order book. Synchronous Python only: no FastAPI, no LLM imports, no await.
-Planned: order.py, trade.py, trace.py, order_book.py, matching.py
+"""Public synchronous engine interface shared by simulation, API and analytics."""
 
-Owner: M1
-"""
+from .matching import Engine, PriceLevel, Snapshot, SubmitResult
+from .order import Order
+from .trace import ExecutionTrace, Fill
+from .trade import Trade
+
+__all__ = [
+    "Engine", "ExecutionTrace", "Fill", "Order", "PriceLevel", "Snapshot",
+    "SubmitResult", "Trade",
+]
