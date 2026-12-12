@@ -114,7 +114,8 @@ h1 {
   font-weight: 700;
   letter-spacing: -0.04em;
 }
-h3 {
+h3,
+.page-title {
   font-size: 25px;
   font-weight: 650;
   margin-top: 5px;

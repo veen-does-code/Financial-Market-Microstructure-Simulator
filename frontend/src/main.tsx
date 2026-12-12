@@ -148,7 +148,7 @@ function App() {
           <span className="eyebrow">
             EXCHANGE / OBSERVE & EXPERIMENT
           </span>
-          <h3>Market terminal</h3>
+          <div role="heading" aria-level={2} className="page-title">Market terminal</div>
         </div>
 
         <span className="muted">
