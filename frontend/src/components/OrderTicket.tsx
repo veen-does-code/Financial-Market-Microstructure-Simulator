@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import type { Side, OrderRequest } from "../types/market";
+import type { Side, OrderRequest, ExplainedOrder } from "../types/market";
 import { fixtureMode, submitOrder } from "../services/api";
 export default function OrderTicket({
   enabled,
   selection,
+  onSubmitted,
 }: {
   enabled: boolean;
   selection?: { price: string; side: Side; key: number };
+  onSubmitted: (order: ExplainedOrder & { run_id: string }) => void;
 }) {
   const [side, S] = useState<Side>("BUY"),
     [type, T] = useState<OrderRequest["type"]>("MARKET"),
@@ -55,13 +57,14 @@ export default function OrderTicket({
         B(true);
         M("Submitting…");
         try {
-          await submitOrder(order);
-          M("Request received. Awaiting authoritative order update.");
-        } catch (err) {
-          M(String(err));
-        } finally {
-          B(false);
-        }
+  const result = await submitOrder(order);
+  onSubmitted(result);
+  M("Order received. See execution intelligence.");
+} catch (err) {
+  M(String(err));
+} finally {
+  B(false);
+}
       }}
     >
       <div className="grid grid-cols-2 gap-2">
