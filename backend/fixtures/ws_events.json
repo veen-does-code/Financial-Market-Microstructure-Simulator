@@ -1,0 +1,80 @@
+[
+  {
+    "event": "book_snapshot",
+    "timestamp": "2026-12-12T00:00:00Z",
+    "run_id": "fixture-run",
+    "payload": {
+      "run_id": "fixture-run",
+      "mode": "stub",
+      "symbol": "DEMO",
+      "simulation_status": "RUNNING",
+      "speed": 1.0,
+      "bids": [{"price": "99.95", "quantity": 120}, {"price": "99.90", "quantity": 80}],
+      "asks": [{"price": "100.05", "quantity": 100}, {"price": "100.10", "quantity": 75}],
+      "last_trade_price": "100.00"
+    }
+  },
+  {
+    "event": "trade",
+    "timestamp": "2026-12-12T00:00:01Z",
+    "run_id": "fixture-run",
+    "payload": {
+      "trade_id": "fixture-trade-1",
+      "buy_order_id": "fixture-buy-1",
+      "sell_order_id": "fixture-sell-1",
+      "price": "100.05",
+      "quantity": 25,
+      "symbol": "DEMO"
+    }
+  },
+  {
+    "event": "order_update",
+    "timestamp": "2026-12-12T00:00:01Z",
+    "run_id": "fixture-run",
+    "payload": {
+      "order_id": "fixture-buy-1",
+      "run_id": "fixture-run",
+      "symbol": "DEMO",
+      "side": "BUY",
+      "type": "MARKET",
+      "quantity": 25,
+      "limit_price": null,
+      "filled_quantity": 25,
+      "remaining_quantity": 0,
+      "status": "FILLED",
+      "fills": [{"trade_id": "fixture-trade-1", "resting_order_id": "fixture-sell-1", "price": "100.05", "quantity": 25, "sequence": 1}],
+      "explanation": "Fixture: 25 shares filled at 100.05."
+    }
+  },
+  {
+    "event": "metrics_update",
+    "timestamp": "2026-12-12T00:00:01Z",
+    "run_id": "fixture-run",
+    "payload": {
+      "symbol": "DEMO",
+      "best_bid": "99.95",
+      "best_ask": "100.05",
+      "spread": "0.10",
+      "mid_price": "100.00",
+      "bid_depth_10": 200,
+      "ask_depth_10": 175,
+      "vwap": "100.05"
+    }
+  },
+  {
+    "event": "scenario_update",
+    "timestamp": "2026-12-12T00:00:02Z",
+    "run_id": "fixture-run",
+    "payload": {"run_id": "fixture-run", "scenario": "LIQUIDITY_DROUGHT", "status": "ACTIVE"}
+  },
+  {
+    "event": "fill_explanation",
+    "timestamp": "2026-12-12T00:00:02Z",
+    "run_id": "fixture-run",
+    "payload": {
+      "order_id": "fixture-buy-1",
+      "deterministic_text": "A market buy for 25 shares filled at 100.05 against fixture-sell-1.",
+      "narrated_text": null
+    }
+  }
+]
