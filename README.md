@@ -14,14 +14,46 @@ See [architecture](docs/architecture.md), [contracts](docs/contracts.md), the [M
 
 ## Run locally
 
-Use Python 3.12 and Node.js 22.12 or newer. From the repository root, in one terminal:
+Use Python 3.12 (the CI version) and Node.js 22.12 or newer with npm. Open two terminals in the repository root. Run the backend in the first and the frontend in the second. Stop a running server with Ctrl+C before reusing its terminal for tests.
+
+### Windows PowerShell
+
+Backend terminal
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:SIMULATION_SEED = "42"
+$env:BACKEND_MODE = "simulation"
+python -m uvicorn app.main:app --workers 1 --port 8000
+```
+
+If the Python launcher is missing, use a verified Python 3.12 executable instead of `py -3.12`. If PowerShell blocks activation, skip Activate.ps1 and replace each subsequent `python` command with `.\.venv\Scripts\python.exe`, including installation and tests. No execution policy change is required.
+
+Frontend terminal
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+cd frontend
+npm.cmd ci
+$env:VITE_DATA_MODE = "backend"
+npm.cmd run dev
+```
+
+The environment variables apply to the current terminal and child processes. Open a fresh terminal to clear these session overrides. See [Python virtual environments](https://docs.python.org/3.12/library/venv.html) and [PowerShell environment variables](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_environment_variables).
+
+### macOS and Linux
+
+Backend terminal
 
 ```sh
 cd backend
 python3 -m venv .venv
-source .venv/bin/activate
+. .venv/bin/activate
 python -m pip install -r requirements.txt
-SIMULATION_SEED=42 uvicorn app.main:app --workers 1 --port 8000
+SIMULATION_SEED=42 BACKEND_MODE=simulation python -m uvicorn app.main:app --workers 1 --port 8000
 ```
 
 Check http://127.0.0.1:8000/health. State is in memory, so use one worker. In a second terminal:
@@ -31,6 +63,8 @@ cd frontend
 npm ci
 VITE_DATA_MODE=backend npm run dev
 ```
+
+### Both platforms
 
 Open http://localhost:5173. The development proxy targets localhost:8000. Without VITE_DATA_MODE=backend the frontend runs in fixture mode and does not submit real simulation orders. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
 
@@ -59,11 +93,13 @@ python -m pytest -q tests/test_demo_journey.py
 Run from frontend/:
 
 ```sh
-node --experimental-strip-types --test tests/*.mjs
+node --experimental-strip-types --test tests/explanations.test.mjs
 npm run build
 ```
 
-The build includes TypeScript checking. See [QA results](docs/QA.md) for coverage and remaining checks.
+In PowerShell use `npm.cmd run build`. The build includes TypeScript checking.
+
+A fresh macOS checkout was tested with Python 3.14 and Node 24. Windows still needs a native run. Each Windows teammate should verify installation, the health response, Live connection, a 100-unit market buy while paused, impact after Start, reset, both test commands and the build. Record Python and Node versions and any failing step without sharing secrets. See [QA results](docs/QA.md) for coverage and remaining checks.
 
 ## Team and project layout
 
@@ -79,6 +115,6 @@ Tests live in backend/tests and frontend/tests. Project notes are in docs/ and b
 
 ## Sponsor status
 
-- **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. Mocked delivery passed. The live attempt produced no accepted narration.
+- **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. A live response passed validation and appeared beside the original in the React panel. Rate limits, timeouts and unchanged wording still fall back to the original.
 - **Graphify** reported no enabled repository. Naveen should install or configure the Graphify GitHub App for this repository under veen-does-code, grant access only to this simulator and enable it in the intended Graphify workspace. Confirm indexing before claiming code graph usage.
 - **ArgosX** has no verified report or score yet. Gnani voice entry is deferred. Orders use the manual ticket.

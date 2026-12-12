@@ -47,19 +47,24 @@ async def narrate(text: str, numbers: dict[str, str]) -> str | None:
     if not options:
         return None
     instruction = (
-        "Rewrite the explanation for a beginner. Output only the paragraph. "
-        "Keep every sentence in order. For each sentence use either the original "
-        "or the exact corresponding alternative below. Prefer clearer labels. "
-        "No other edits or calculations.\nAlternatives:\n"
+        "You are a copy editor for a simulated exchange. Use only the two supplied "
+        "paragraphs. Choose the clearer version of each sentence in order. "
+        "You MUST use the approved replacement for the first sentence. "
+        "For the rest, copy either the original or its corresponding approved "
+        "replacement exactly. Do not calculate, change punctuation, add formatting, "
+        "or add any commentary. Return one paragraph only."
+    )
+    prompt = (
+        f"Original:\n{text}\n\nApproved replacements:\n"
         + ". ".join(alt for _, alt in options)
     )
     try:
-        async with asyncio.timeout(8), httpx.AsyncClient(timeout=6) as client:
+        async with asyncio.timeout(20), httpx.AsyncClient(timeout=15) as client:
             response = await client.post(
                 ENDPOINT, headers={"Authorization": "Bearer " + key},
                 json={"model": MODEL, "temperature": 0, "max_tokens": 600,
                       "messages": [{"role": "system", "content": instruction},
-                                   {"role": "user", "content": text}]},
+                                   {"role": "user", "content": prompt}]},
             )
             response.raise_for_status()
             candidate = response.json()["choices"][0]["message"]["content"]
