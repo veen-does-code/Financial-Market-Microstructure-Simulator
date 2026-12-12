@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { request } from "../services/api";
+import { fixtureMode, request } from "../services/api";
 import type { Book } from "../types/market";
 
 const scenarios = [
-  ["LIQUIDITY_DROUGHT", "Liquidity drought"],
-  ["NEWS_SHOCK", "News shock"],
-  ["FLASH_CRASH", "Flash crash"],
+  ["LIQUIDITY_DROUGHT", "Liquidity drought", "See what happens when fewer orders are available."],
+  ["NEWS_SHOCK", "News shock", "Watch traders react to sudden news."],
+  ["FLASH_CRASH", "Flash crash", "Explore a sharp burst of selling."],
 ];
 
 export default function ScenarioControls({ enabled, book, scenario, onSimulation }: {
@@ -32,6 +32,7 @@ export default function ScenarioControls({ enabled, book, scenario, onSimulation
     }
   }
   return <div className="space-y-3 p-3 text-xs" aria-busy={!!pending}>
+    {fixtureMode && <p className="muted">Open the live workspace to run experiments.</p>}
     <p role="status">{pending ? "Sending command…" : book?.simulation_status ?? "Waiting for simulation"}</p>
     <div className="grid grid-cols-3 gap-2">
       {["start", "pause", "reset"].map(action => <button className="bg-slate-800 capitalize" key={action}
@@ -45,10 +46,10 @@ export default function ScenarioControls({ enabled, book, scenario, onSimulation
           <option key={speed} value={speed}>{speed}×</option>)}
       </select>
     </label>
-    <p className="muted">{scenario ? String(scenario.scenario) + " · " + String(scenario.status) : "No scenario update"}</p>
-    {scenarios.map(([id, label]) => <button key={id} className="w-full bg-slate-800"
+    <p className="muted">{scenario ? String(scenario.scenario) + " · " + String(scenario.status) : "Choose a market event"}</p>
+    {scenarios.map(([id, label, description]) => <button key={id} className="scenario-choice"
       disabled={disabled || book?.mode !== "simulation" || (scenario?.scenario === id && scenario.status === "STARTED")}
-      onClick={() => act("/scenarios/" + id)}>{label}</button>)}
+      onClick={() => act("/scenarios/" + id)}><b>{label}</b><span>{description}</span></button>)}
     {error && <p role="alert" className="warning">{error}</p>}
   </div>;
 }

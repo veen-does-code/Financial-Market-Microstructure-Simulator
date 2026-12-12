@@ -1,3 +1,5 @@
+import Landscape from "./components/Landscape";
+import WorkspaceSearch, { destinations, type View } from "./components/WorkspaceSearch";
 import InfoTooltip from "./components/InfoTooltip";
 import MetricsPanel from "./components/MetricsPanel";
 import ScenarioControls from "./components/ScenarioControls";
@@ -58,6 +60,7 @@ function App() {
     fixtureMode ? "fixture" : "connecting",
   );
 
+  const [view, setView] = useState<View>("Overview");
   const [error, E] = useState("");
 
   const [selection, setSelection] = useState<{
@@ -71,7 +74,6 @@ function App() {
     [],
   );
 
-  // New order-selection functionality from main
   const selected = state.orders.find(
     (order) => order.order_id === state.selected,
   );
@@ -110,113 +112,111 @@ function App() {
   const book = state.latest.book_snapshot;
   const metrics = state.latest.metrics_update;
 
-  const value = (v: unknown) =>
-    typeof v === "string" || typeof v === "number"
-      ? String(v)
-      : "—";
+  function navigate(next: View) {
+    setView(next);
+    window.scrollTo(0, 0);
+  }
+
+  const page = destinations.find(item => item.name === view)!;
+  const quotes = [
+    ["Best bid", book?.bids[0]?.price, "Highest offer to buy"],
+    ["Best ask", book?.asks[0]?.price, "Lowest offer to sell"],
+    ["Spread", book?.spread, "Gap between bid and ask"],
+    ["Average price", metrics?.vwap_window ?? metrics?.vwap, "Weighted by quantity traded"],
+  ] as const;
+  const price = last?.price ?? book?.last_trade_price;
+  const chart = <Panel title="Price chart" tag="DEMO / INR">
+    <PriceChart key={state.run} trades={state.trades} />
+  </Panel>;
+  const orderBook = (
+          <Panel
+            title="Order book"
+            tag="Buy & sell offers"
+            info="Displays outstanding buy and sell orders at different price levels. Green represents bids, red represents asks, and depth bars indicate available liquidity."
+          >
+            <OrderBook
+              book={book}
+              onPrice={(price, side) => {
+                navigate("Trading");
+                setSelection({
+                  price,
+                  side,
+                  key: Date.now(),
+                });
+              }}
+            />
+          </Panel>
+
+  );
 
   return (
     <main className="shell">
-      {/* Header */}
       <header className="top">
-        <div className="brand">
-          <div className="brand-icon">≋</div>
-
-          <div>
-            <div className="eyebrow">MARKET LAB / 01</div>
-            <h1>Microstructure</h1>
-          </div>
-        </div>
-
-        <div className="header-right">
-          <span className="muted">Virtual exchange</span>
-
-          <div role="status" className={"connection " + status}>
-            <i />
-            {status === "fixture"
-              ? "Fixture replay"
-              : status === "connected"
-                ? "Live connection"
-                : status}
-          </div>
-        </div>
+        <a className="brand" href="#overview" onClick={() => setView("Overview")}>
+          <span className="mark" aria-hidden="true"><i/><i/><i/><i/></span>Market Lab
+        </a>
+        <nav aria-label="Workspace">
+          {destinations.map(item => <button key={item.name}
+            aria-current={view === item.name ? "page" : undefined}
+            onClick={() => navigate(item.name)}>{item.name}</button>)}
+        </nav>
+        <WorkspaceSearch navigate={navigate} />
       </header>
-
-      {/* Subheader */}
-      <div className="subhead">
-        <div>
-          <span className="eyebrow">
-            EXCHANGE / OBSERVE & EXPERIMENT
-          </span>
-          <h3>Market terminal</h3>
+      <section className="cover" id="overview">
+        <Landscape />
+        <div className="cover-copy">
+          <p className="kicker"><span/> Virtual exchange</p>
+          <h1>{page.title}<em>.</em></h1>
+          <p>{view === "Overview" ? "Follow the price and see how buyers and sellers move a simulated market." :
+            view === "Trading" ? "Place a virtual order, then see what filled and at what price." :
+            "Change the pace or trigger a market event and watch prices respond."}</p>
         </div>
-
-        <span className="muted">
-          Run: {state.run || "—"} · No real money
-        </span>
+      </section>
+      <div className="session-bar">
+        <div role="status" className={"connection " + status}><i/>{fixtureMode ? "Demo replay" : status === "connected" ? "Connected" : status === "connecting" ? "Connecting…" : "Reconnecting…"}</div>
+        <span>{fixtureMode ? "Sample trades" : book?.simulation_status?.toLowerCase() || "Market feed"}</span>
+        {fixtureMode ? (import.meta.env.VITE_DATA_MODE !== "fixture" && <a href={location.pathname}>Open live workspace ↗</a>) :
+          <a href="?demo=1">Explore demo replay ↗</a>}
       </div>
-
-      {error && (
-        <p role="alert" className="warning">
-          {error}
-        </p>
-      )}
-
-      {status === "reconnecting" && (
-        <p className="warning">
-          Disconnected — displayed data may be stale.
-        </p>
-      )}
-
-      {/* Statistics cards with your information tooltips */}
-      <div className="stats">
-        {[
-          [
-            "Symbol",
-            "DEMO",
-            "Single simulated asset",
-            "The identifier of the virtual financial asset being traded in this simulator.",
-          ],
-          [
-            "Last trade",
-            last?.price ?? book?.last_trade_price ?? "—",
-            "Executed price",
-            "The price at which the most recent trade was successfully executed.",
-          ],
-          [
-            "Spread",
-            book?.spread ?? "—",
-            "Backend snapshot",
-            "The difference between the lowest selling price (best ask) and the highest buying price (best bid). A smaller spread generally indicates better liquidity.",
-          ],
-          [
-            "VWAP",
-            value(metrics?.vwap),
-            "Backend metric",
-            "Volume Weighted Average Price. The average execution price weighted by the quantity traded.",
-          ],
-        ].map(([label, v, note, info]) => (
-          <div className="stat" key={label}>
-            <small>{label}</small>
-            <InfoTooltip text={info} />
-            <strong>{v}</strong>
-            <span>{note}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Main dashboard */}
-      <div className="dashboard">
-        {/* Left column */}
-        <div className="stack">
+      {error && <p role="alert" className="warning">{error}</p>}
+      {status === "reconnecting" && <p className="warning">Waiting for the exchange to reconnect. Displayed prices may be out of date.</p>}
+      {view === "Overview" && <div className="workspace-grid">
+        {chart}
+        <Panel title="Market snapshot" tag="INR">
+          <div className="quote"><small>Last traded price</small><strong>{price ? "₹" + price : "—"}</strong></div>
+          <dl className="quotes">{quotes.map(([label, amount, info]) => <div key={label}>
+            <dt>{label} <InfoTooltip text={info}/></dt><dd>{typeof amount === "string" || typeof amount === "number" ? amount : "—"}</dd>
+          </div>)}</dl>
+          <button className="primary-action" onClick={() => navigate("Trading")}>Open trading desk <span>↗</span></button>
+        </Panel>
+        {orderBook}
           <Panel
-            title="Price action"
-            tag="DEMO"
-            info="Displays the simulated asset's price movements using candlestick or line charts. Volume bars show the quantity traded during each time interval."
+            title="Recent trades"
+            tag="Recent 30"
+            info="Displays the 30 most recent executed trades, including their time, side, price and quantity."
           >
-            <PriceChart
+            <TradeTape trades={state.trades} />
+          </Panel>
+      </div>}
+      <div hidden={view !== "Trading"}>
+        <div className="workspace-grid trade-grid">
+          <div className="stack">
+          <Panel
+            title="Place an order"
+            tag="DEMO"
+            info="Submit virtual buy or sell orders. Market orders execute against available liquidity, while limit orders execute only at your specified price or better. No real money is involved."
+          >
+            <OrderTicket
               key={state.run}
-              trades={state.trades}
+              onSubmitted={(order) =>
+                dispatch({
+                  event: "submitted",
+                  run_id: order.run_id,
+                  payload: order,
+                })
+              }
+              enabled={fixtureMode || status === "connected"}
+              selection={selection}
             />
           </Panel>
 
@@ -233,7 +233,7 @@ function App() {
                       aria-pressed={o.order_id === state.selected}
                       className={
                         o.order_id === state.selected
-                          ? "text-teal-300"
+                          ? "selected-order"
                           : "muted"
                       }
                       onClick={() =>
@@ -292,8 +292,7 @@ function App() {
           </Panel>
 
           <Panel
-            title="Execution intelligence"
-            tag="M5"
+            title="Order explanation"
             info="Explains how your orders were executed, including available liquidity, execution prices and the factors affecting order fills."
           >
             <FillExplanation
@@ -301,60 +300,18 @@ function App() {
               connected={status === "connected"}
             />
           </Panel>
+          </div>
+          {orderBook}
         </div>
-
-        {/* Middle column */}
-        <div className="stack">
+      </div>
+      <div hidden={view !== "Experiments"}>
+        <div className="workspace-grid">
+          <div className="stack">
+            {view === "Experiments" && chart}
+          </div>
+          <div className="stack">
           <Panel
-            title="Order book"
-            tag="L2"
-            info="Displays outstanding buy and sell orders at different price levels. Green represents bids, red represents asks, and depth bars indicate available liquidity."
-          >
-            <OrderBook
-              book={book}
-              onPrice={(price, side) =>
-                setSelection({
-                  price,
-                  side,
-                  key: Date.now(),
-                })
-              }
-            />
-          </Panel>
-
-          <Panel
-            title="Trade tape"
-            tag="Recent 30"
-            info="Displays the 30 most recent executed trades, including their time, side, price and quantity."
-          >
-            <TradeTape trades={state.trades} />
-          </Panel>
-        </div>
-
-        {/* Right column */}
-        <div className="stack">
-          <Panel
-            title="Execute order"
-            tag="SIM"
-            info="Submit virtual buy or sell orders. Market orders execute against available liquidity, while limit orders execute only at your specified price or better. No real money is involved."
-          >
-            <OrderTicket
-              key={state.run}
-              onSubmitted={(order) =>
-                dispatch({
-                  event: "submitted",
-                  run_id: order.run_id,
-                  payload: order,
-                })
-              }
-              enabled={fixtureMode || status === "connected"}
-              selection={selection}
-            />
-          </Panel>
-
-          <Panel
-            title="Market experiments"
-            tag="M5"
+            title="Simulation controls"
             info="Trigger simulated market events such as liquidity droughts, news shocks and flash crashes to observe their impact on prices, spreads and market depth."
           >
             <ScenarioControls
@@ -374,21 +331,14 @@ function App() {
 
           <Panel
             title="Market metrics"
-            tag="M5"
             info="Displays live market statistics including bid-ask spread, volume-weighted average price, order book depth, imbalance and trading volume."
           >
             <MetricsPanel payload={metrics} />
           </Panel>
+          </div>
         </div>
       </div>
-
-      {/* Footer */}
-      <footer>
-        MARKET LAB · Educational market simulator{" "}
-        <span>
-          Prices and executions are backend-authoritative.
-        </span>
-      </footer>
+      <footer><strong>Market Lab</strong><span>Educational exchange · Virtual funds only</span></footer>
     </main>
   );
 }
