@@ -1,4 +1,5 @@
 import Experiments from "./components/Experiments";
+import InfoTooltip from "./components/InfoTooltip";
 import { MetricsSlot, ExplanationSlot } from "./components/PanelSlots";
 import {
   StrictMode,
@@ -21,17 +22,22 @@ import type { Connection, Side } from "./types/market";
 function Panel({
   title,
   tag,
+  info,
   children,
 }: {
   title: string;
   tag?: string;
+  info?: string;
   children: ReactNode;
 }) {
   return (
     <section className="panel">
       <h2>
         {title}
-        {tag && <small>{tag}</small>}
+        <span className="panel-heading-right">
+          {tag && <small>{tag}</small>}
+          {info && <InfoTooltip text={info} />}
+        </span>
       </h2>
       {children}
     </section>
@@ -96,17 +102,34 @@ function App() {
       )}
       <div className="stats">
         {[
-          ["Symbol", "DEMO", "Single simulated asset"],
+          [
+            "Symbol",
+            "DEMO",
+            "Single simulated asset",
+            "The identifier of the virtual financial asset being traded in this simulator.",
+          ],
           [
             "Last trade",
             last?.price ?? book?.last_trade_price ?? "—",
             "Executed price",
+            "The price at which the most recent trade was successfully executed.",
           ],
-          ["Spread", book?.spread ?? "—", "Backend snapshot"],
-          ["VWAP", value(metrics?.vwap), "Backend metric"],
-        ].map(([label, v, note]) => (
+          [
+            "Spread",
+            book?.spread ?? "—",
+            "Backend snapshot",
+            "The difference between the lowest selling price (best ask) and the highest buying price (best bid). A smaller spread generally indicates better liquidity.",
+          ],
+          [
+            "VWAP",
+            value(metrics?.vwap),
+            "Backend metric",
+            "Volume Weighted Average Price. The average execution price weighted by the quantity traded.",
+          ],
+        ].map(([label, v, note, info]) => (
           <div className="stat" key={label}>
             <small>{label}</small>
+            <InfoTooltip text={info} />
             <strong>{v}</strong>
             <span>{note}</span>
           </div>
@@ -114,10 +137,18 @@ function App() {
       </div>
       <div className="dashboard">
         <div className="stack">
-          <Panel title="Price action" tag="DEMO">
+          <Panel
+            title="Price action"
+            tag="DEMO"
+            info="Displays the simulated asset's price movements using candlestick or line charts. Volume bars show the quantity traded during each time interval."
+          >
             <PriceChart key={state.run} trades={state.trades} />
           </Panel>
-          <Panel title="My orders" tag={`${state.orders.length} orders`}>
+          <Panel
+            title="My orders"
+            tag={`${state.orders.length} orders`}
+            info="Tracks your submitted buy and sell orders, including their execution status. Open and partially filled orders can be cancelled."
+          >
             <div className="orders">
               {state.orders.length ? (
                 state.orders.map((o) => (
@@ -161,12 +192,20 @@ function App() {
               )}
             </div>
           </Panel>
-          <Panel title="Execution intelligence" tag="M5">
+          <Panel
+            title="Execution intelligence"
+            tag="M5"
+            info="Explains how your orders were executed, including available liquidity, execution prices and the factors affecting order fills."
+          >
             <ExplanationSlot payload={state.latest.fill_explanation} />
           </Panel>
         </div>
         <div className="stack">
-          <Panel title="Order book" tag="L2">
+          <Panel
+            title="Order book"
+            tag="L2"
+            info="Displays outstanding buy and sell orders at different price levels. Green represents bids, red represents asks, and depth bars indicate available liquidity."
+          >
             <OrderBook
               book={book}
               onPrice={(price, side) =>
@@ -174,18 +213,30 @@ function App() {
               }
             />
           </Panel>
-          <Panel title="Trade tape" tag="Recent 30">
+          <Panel
+            title="Trade tape"
+            tag="Recent 30"
+            info="Displays the 30 most recent executed trades, including their time, side, price and quantity."
+          >
             <TradeTape trades={state.trades} />
           </Panel>
         </div>
         <div className="stack">
-          <Panel title="Execute order" tag="SIM">
+          <Panel
+            title="Execute order"
+            tag="SIM"
+            info="Submit virtual buy or sell orders. Market orders execute against available liquidity, while limit orders execute only at your specified price or better. No real money is involved."
+          >
             <OrderTicket
               enabled={fixtureMode || status === "connected"}
               selection={selection}
             />
           </Panel>
-          <Panel title="Market experiments" tag="M5">
+          <Panel
+            title="Market experiments"
+            tag="M5"
+            info="Trigger simulated market events such as liquidity droughts, news shocks and flash crashes to observe their impact on prices, spreads and market depth."
+          >
             <Experiments
               key={state.run}
               enabled={status === "connected"}
@@ -194,7 +245,11 @@ function App() {
               metrics={metrics}
             />
           </Panel>
-          <Panel title="Market metrics" tag="M5">
+          <Panel
+            title="Market metrics"
+            tag="M5"
+            info="Displays live market statistics including bid-ask spread, volume-weighted average price, order book depth, imbalance and trading volume."
+          >
             <MetricsSlot payload={metrics} />
           </Panel>
         </div>
