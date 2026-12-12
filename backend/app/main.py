@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api import orders, scenarios, simulation
 from app.api.engine_runtime import EngineRuntime
@@ -81,6 +82,12 @@ def create_app(mode: str | None = None) -> FastAPI:
             pass
         finally:
             broadcaster.unregister(client)
+
+    # One-service deploy: serve the built dashboard from the same origin (no CORS, no
+    # second host). Registered last so the API and WebSocket routes win.
+    dist = os.getenv("FRONTEND_DIST")
+    if dist and os.path.isdir(dist):
+        api.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
 
     return api
 
