@@ -1,44 +1,84 @@
 # Financial Market Microstructure Simulator
 
-A virtual stock exchange where users and automated agents trade through a matching engine, market scenarios change conditions, and every fill is explained from recorded execution data. Built for HackOdisha 6.0.
+Team 900 LPA built this virtual exchange for HackOdisha 6.0. Submit a simulated order, inspect which resting quotes it consumed, then compare the cost of crossing the spread with the extra cost of walking the book. No real money or external market feed is involved.
 
-## Structure
-```
-backend/    FastAPI app: engine, simulation, analytics, api, models, realtime, tests
-frontend/   React + TypeScript dashboard
-docs/       architecture, contracts, roles, demo script
-.github/    PR template and CI
-```
+## Features and architecture
 
-## Run backend
-```
+- A synchronous Python matching engine handles market and limit orders, price-time priority, partial fills and cancellation. One price tick is ₹0.01. API prices are decimal strings.
+- Seeded market makers, noise traders and momentum agents share the book with human orders. Start, pause, reset, change speed or trigger liquidity drought, news shock and flash crash.
+- FastAPI serves orders and market snapshots. A single simulation loop publishes trades, order updates, metrics, scenarios and explanations through /ws/market.
+- The React and TypeScript dashboard uses Vite, Tailwind CSS and Lightweight Charts. Select an order ID to see recorded fills, deterministic execution costs and the signed move five simulation ticks later.
+- M2 tracks initial taker executions. A resting order can fill later as a maker. The order history includes those fills, while its original explanation describes submission time.
+
+See [architecture](docs/architecture.md), [contracts](docs/contracts.md), the [M3 API draft](docs/m3-api-contract.md) and [contributing guide](CONTRIBUTING.md). The live API now includes explanation text plus structured fill_explanation on real user orders. The matching WebSocket payload includes order_id, text, narrated, numbers, order_metrics and impact_status. Explicit tick fields retain tick units.
+
+## Run locally
+
+Use Python 3.12 and Node.js 22.12 or newer. From the repository root, in one terminal:
+
+```sh
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --workers 1
-pytest
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+SIMULATION_SEED=42 uvicorn app.main:app --workers 1 --port 8000
 ```
-## Run frontend
 
-Prerequisites: Node.js 22.12 or newer and npm.
+Check http://127.0.0.1:8000/health. State is in memory, so use one worker. In a second terminal:
 
-```bash
+```sh
 cd frontend
-npm install
-npm run dev
+npm ci
+VITE_DATA_MODE=backend npm run dev
 ```
 
-Open http://localhost:5173 in your browser.
+Open http://localhost:5173. The development proxy targets localhost:8000. Without VITE_DATA_MODE=backend the frontend runs in fixture mode and does not submit real simulation orders. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
 
-The frontend runs in fixture mode by default, so no backend connection is required.
+### Configuration
 
-To verify the production build:
+| Variable | Purpose |
+| --- | --- |
+| BACKEND_MODE | simulation by default, engine for matching only, stub for fixtures |
+| SIMULATION_SEED | Defaults to 42 |
+| FRONTEND_ORIGINS | Comma-separated CORS origins |
+| FEATHERLESS_API_KEY | Optional backend-only narration credential |
+| VITE_DATA_MODE | backend for live orders or fixture for replay |
+| VITE_API_URL, VITE_WS_URL | Optional HTTP origin and complete WebSocket URL when bypassing the Vite proxy |
 
-```bash
+Use the example environment files as templates. To load backend/.env, add --env-file .env to the uvicorn command while in backend/. Never put secrets in VITE variables. Use a trusted local session for the demo. State is shared across connected clients and resets discard history.
+
+## Verify
+
+Run from backend/ with the virtual environment active:
+
+```sh
+python -m pytest -q
+python -m pytest -q tests/test_demo_journey.py
+```
+
+Run from frontend/:
+
+```sh
+node --experimental-strip-types --test tests/*.mjs
 npm run build
 ```
 
-See `docs/architecture.md`, `docs/contracts.md`, `docs/ROLES.md` and `CONTRIBUTING.md`.
+The build includes TypeScript checking. See [QA results](docs/QA.md) for coverage and remaining checks.
 
-## Sponsors
-Featherless AI (explanation narration), ArgosX (security scan), Graphify (repo context). Details added by M5.
+## Team and project layout
+
+| Role | Responsibilities |
+| --- | --- |
+| M1 | backend/app/engine matching, order book and traces |
+| M2 | backend/app/simulation, scenarios and analytics/metrics.py |
+| M3 | FastAPI, models, realtime transport and deployment |
+| M4 | frontend/src dashboard, order ticket, book, chart and tape |
+| M5 | Explanation and narration, execution panel, controls, metrics, sponsor verification and demo |
+
+Tests live in backend/tests and frontend/tests. Project notes are in docs/ and backend CI is in .github/workflows/.
+
+## Sponsor status
+
+- **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. Mocked delivery passed. The live attempt produced no accepted narration.
+- **Graphify** reported no enabled repository. Naveen should install or configure the Graphify GitHub App for this repository under veen-does-code, grant access only to this simulator and enable it in the intended Graphify workspace. Confirm indexing before claiming code graph usage.
+- **ArgosX** has no verified report or score yet. Gnani voice entry is deferred. Orders use the manual ticket.
