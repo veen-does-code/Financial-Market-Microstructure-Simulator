@@ -44,14 +44,18 @@ def test_agents_only_use_their_own_names():
             assert res.order.owner in names
 
 
-def test_maker_stops_quoting_the_risky_side():
+def test_maker_shrinks_the_risky_side_but_keeps_the_book_two_sided():
     from app.simulation.config import MakerConfig
     cfg = MakerConfig(max_inventory=100)
     m = MarketMaker("maker-1", __import__("random").Random(1), cfg)
     m.inventory = 100
-    snap = make_engine().snapshot(5)
-    acts = m.act(MarketView(1, snap, [], 10000))
-    assert acts and all(a.side == SELL for a in acts)
+    acts = m.act(MarketView(1, make_engine().snapshot(5), [], 10000))
+    bids = [a for a in acts if a.side == BUY]
+    asks = [a for a in acts if a.side == SELL]
+    assert bids and asks                                   # never one-sided
+    assert all(b.quantity == cfg.size_per_level // 8 for b in bids)   # token size
+    assert all(a.quantity == cfg.size_per_level for a in asks)        # full size
+    assert min(a.price for a in asks) < min(b.price for b in bids) + 10000  # sanity
 
 
 def test_momentum_triggers_on_a_rise():

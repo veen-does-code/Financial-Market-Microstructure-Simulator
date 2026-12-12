@@ -12,6 +12,25 @@ from .engine_types import BUY, LIMIT, MARKET, SELL, NewOrder, Snapshot, SubmitRe
 
 
 @dataclass
+class MakerMods:
+    """Temporary changes to the market maker's behaviour (set by scenarios). Defaults = normal."""
+    size_mult: float = 1.0
+    spread_mult: float = 1.0
+    max_levels: int | None = None
+    anchor_shift: float = 0.0       # ticks added to the level the maker pulls price toward
+    reversion_mult: float = 1.0
+    inventory_limit: int | None = None   # lower limit = risk-off (set by the crash scenario)
+
+
+@dataclass
+class NoiseMods:
+    buy_prob: float = 0.5
+    rate_mult: float = 1.0
+    market_prob: float | None = None   # overrides NoiseConfig.market_prob when set
+    offset_mult: float = 1.0           # >1 places passive limit orders further from the price
+
+
+@dataclass
 class CancelAction:
     order_id: str
 
@@ -86,6 +105,7 @@ class NoiseTrader(Agent):
     def __init__(self, name: str, rng: random.Random, cfg: NoiseConfig):
         super().__init__(name, rng)
         self.cfg = cfg
+        self.mods = NoiseMods()
 
     def act(self, view: MarketView) -> list[Action]:
         c, actions = self.cfg, []
@@ -93,13 +113,16 @@ class NoiseTrader(Agent):
             if view.tick - t0 > c.ttl_ticks:
                 actions.append(CancelAction(oid))
         ref = view.mid_or_ref
-        for _ in range(poisson(self.rng, c.rate_per_tick)):
-            side = BUY if self.rng.random() < 0.5 else SELL
+        for _ in range(poisson(self.rng, c.rate_per_tick * self.mods.rate_mult)):
+            side = BUY if self.rng.random() < self.mods.buy_prob else SELL
             qty = self.rng.randint(1, c.max_qty)
-            if self.rng.random() < c.market_prob:
+            mp = c.market_prob if self.mods.market_prob is None else self.mods.market_prob
+            if self.rng.random() < mp:
                 actions.append(NewOrder(self.name, side, MARKET, qty, None, view.tick))
                 continue
             off = self.rng.randint(-c.cross_ticks, c.max_offset)
+            if off > 0:
+                off = round(off * self.mods.offset_mult)
             price = round(ref - off) if side == BUY else round(ref + off)
             actions.append(NewOrder(self.name, side, LIMIT, qty, max(1, price), view.tick))
         return actions
@@ -112,23 +135,37 @@ class MarketMaker(Agent):
     def __init__(self, name: str, rng: random.Random, cfg: MakerConfig):
         super().__init__(name, rng)
         self.cfg = cfg
+        self.mods = MakerMods()
+        self.fair: float | None = None   # own fair-value estimate; skew moves quotes, not this
 
     def act(self, view: MarketView) -> list[Action]:
-        c = self.cfg
+        c, m = self.cfg, self.mods
         actions: list[Action] = [CancelAction(oid) for oid in list(self.live)]
-        ref = view.reference
-        ref += c.reversion * (view.start_price - ref)
+        if self.fair is None:
+            self.fair = float(view.start_price)
+        last = view.snapshot.last_trade_price
+        if last is not None:
+            self.fair += c.track * (last - self.fair)
+        pull = min(1.0, c.reversion * m.reversion_mult)
+        self.fair += pull * (view.start_price + m.anchor_shift - self.fair)
+        ref = self.fair
         shift = c.skew_per_100 * self.inventory / 100.0
-        for lvl in range(c.levels):
-            off = c.half_spread + lvl * c.level_step
-            bid = max(1, round(ref - off - shift))
-            ask = max(2, round(ref + off - shift))
+        size = max(1, round(c.size_per_level * m.size_mult))
+        token = max(1, size // 8)          # size of the quote on a side that is at its limit
+        limit = c.max_inventory if m.inventory_limit is None else m.inventory_limit
+        levels = c.levels if m.max_levels is None else min(c.levels, m.max_levels)
+        for lvl in range(levels):
+            off = (c.half_spread + lvl * c.level_step) * m.spread_mult
+            bid_off = off if self.inventory < limit else off * 2     # at the limit: small and wide,
+            ask_off = off if self.inventory > -limit else off * 2    # never absent (book stays two-sided)
+            bid = max(1, round(ref - bid_off - shift))
+            ask = max(2, round(ref + ask_off - shift))
             if ask <= bid:
                 ask = bid + 1
-            if self.inventory < c.max_inventory:
-                actions.append(NewOrder(self.name, BUY, LIMIT, c.size_per_level, bid, view.tick))
-            if self.inventory > -c.max_inventory:
-                actions.append(NewOrder(self.name, SELL, LIMIT, c.size_per_level, ask, view.tick))
+            actions.append(NewOrder(self.name, BUY, LIMIT,
+                                    size if self.inventory < limit else token, bid, view.tick))
+            actions.append(NewOrder(self.name, SELL, LIMIT,
+                                    size if self.inventory > -limit else token, ask, view.tick))
         return actions
 
 
