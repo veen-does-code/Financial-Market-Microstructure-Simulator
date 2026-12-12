@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
-from app.engine import Engine, NewOrder, TICK_SIZE
+from app.engine import Engine, NewOrder, SubmitResult, TICK_SIZE
 from app.engine.order import Order as EngineOrder
 from app.models.schemas import (
     Fill,
@@ -24,14 +24,17 @@ from app.models.schemas import (
 from app.realtime.broadcaster import Broadcaster
 
 
-def display_price(ticks: int | None) -> Decimal | None:
-    return Decimal(ticks) * TICK_SIZE if ticks is not None else None
+def display_price(ticks: int | float | None) -> Decimal | None:
+    if ticks is None:
+        return None
+    value = Decimal(str(ticks)).normalize() if isinstance(ticks, float) else Decimal(ticks)
+    return value * TICK_SIZE
 
 
 class EngineRuntime:
     mode = "engine"
 
-    def __init__(self, broadcaster: Broadcaster) -> None:
+    def __init__(self, broadcaster: Broadcaster, seed_book: bool = True) -> None:
         self.broadcaster = broadcaster
         self.engine = Engine()
         self.run_id = str(uuid4())
@@ -42,7 +45,8 @@ class EngineRuntime:
         self._dirty = True
         self._user_orders: dict[str, OrderRequest] = {}
         self._fills: dict[str, list[Fill]] = {}
-        self._seed_book()
+        if seed_book:
+            self._seed_book()
 
     def _seed_book(self) -> None:
         self.engine.reset([
@@ -102,8 +106,14 @@ class EngineRuntime:
             owner="user", side=request.side, type=request.type,
             quantity=request.quantity, price=price, sim_tick=self.tick_no,
         ))
-        self._user_orders[result.order.id] = request
-        self._fills[result.order.id] = []
+        view = self._publish_result(result, request)
+        assert view is not None
+        return view
+
+    def _publish_result(self, result: SubmitResult, request: OrderRequest | None) -> OrderView | None:
+        if request is not None:
+            self._user_orders[result.order.id] = request
+            self._fills[result.order.id] = []
         now = datetime.now(timezone.utc).isoformat()
         maker_updates: set[str] = set()
         for trade, trace_fill in zip(result.trades, result.trace.fills, strict=True):
@@ -112,7 +122,8 @@ class EngineRuntime:
                 price=display_price(trade.price), quantity=trade.quantity,
                 sequence=trace_fill.step,
             )
-            self._fills[result.order.id].append(fill)
+            if request is not None:
+                self._fills[result.order.id].append(fill)
             if trade.maker_order_id in self._user_orders:
                 maker_fills = self._fills.setdefault(trade.maker_order_id, [])
                 maker_fills.append(fill.model_copy(update={"sequence": len(maker_fills) + 1}))
@@ -124,7 +135,7 @@ class EngineRuntime:
                 "price": str(display_price(trade.price)),
                 "quantity": trade.quantity,
                 "side": str(trade.taker_side),
-                "symbol": request.symbol,
+                "symbol": request.symbol if request is not None else "DEMO",
                 "timestamp": now,
             })
         for maker_id in maker_updates:
@@ -133,8 +144,9 @@ class EngineRuntime:
                 self.broadcaster.publish(
                     "order_update", self.run_id, self._order_view(maker).model_dump(mode="json")
                 )
-        view = self._order_view(result.order)
-        self.broadcaster.publish("order_update", self.run_id, view.model_dump(mode="json"))
+        view = self._order_view(result.order) if request is not None else None
+        if view is not None:
+            self.broadcaster.publish("order_update", self.run_id, view.model_dump(mode="json"))
         self._dirty = True
         return view
 

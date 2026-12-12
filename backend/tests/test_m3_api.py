@@ -4,7 +4,10 @@ import unittest
 
 from fastapi.testclient import TestClient
 
+from app.api.simulation_runtime import SimulationRuntime
 from app.main import create_app
+from app.models.schemas import OrderRequest
+from app.realtime.broadcaster import Broadcaster
 
 
 class BackendContractTests(unittest.TestCase):
@@ -175,6 +178,53 @@ class EngineIntegrationTests(unittest.TestCase):
         self.assertEqual(reset["status"], "PAUSED")
         self.assertEqual(self.client.get("/api/v1/market").json()["asks"][0],
                          {"price": "100.05", "quantity": 100})
+
+
+class _RecordingBroadcaster(Broadcaster):
+    def __init__(self) -> None:
+        super().__init__()
+        self.events: list[tuple[str, dict]] = []
+
+    def publish(self, event: str, run_id: str, payload: dict) -> None:
+        self.events.append((event, payload))
+
+
+class SimulationIntegrationTests(unittest.TestCase):
+    def test_merged_agents_move_the_real_book_and_publish_metrics(self) -> None:
+        broadcaster = _RecordingBroadcaster()
+        runtime = SimulationRuntime(broadcaster)
+        initial = runtime.market()
+        self.assertEqual(initial.mode, "simulation")
+        self.assertEqual(len(initial.bids), 10)
+        self.assertEqual(str(initial.asks[0].price), "100.07")
+
+        runtime.start()
+        for _ in range(10):
+            runtime.tick()
+        self.assertEqual(runtime.simulation_loop.tick, 20)
+        self.assertTrue(runtime.simulation_loop.recent_trades)
+        self.assertIn("trade", [event for event, _ in broadcaster.events])
+        self.assertIn("book_snapshot", [event for event, _ in broadcaster.events])
+        metrics = [payload for event, payload in broadcaster.events if event == "metrics_update"]
+        self.assertTrue(metrics)
+        self.assertIsInstance(metrics[-1]["vwap"], str)
+        self.assertRegex(metrics[-1]["vwap"], r"^\d+\.\d{3}$")
+        self.assertIsInstance(metrics[-1]["depth_bid_top5"], int)
+
+    def test_user_order_uses_simulation_engine_and_reset_reseeds(self) -> None:
+        broadcaster = _RecordingBroadcaster()
+        runtime = SimulationRuntime(broadcaster)
+        original_run = runtime.run_id
+        order = runtime.submit(OrderRequest(side="BUY", type="MARKET", quantity=110))
+        self.assertEqual(order.status, "FILLED")
+        self.assertEqual([(str(fill.price), fill.quantity) for fill in order.fills],
+                         [("100.07", 60), ("100.10", 50)])
+        self.assertEqual(len(runtime.simulation_loop.recent_trades), 2)
+        self.assertEqual(str(runtime.market().asks[0].price), "100.10")
+        runtime.reset()
+        self.assertNotEqual(runtime.run_id, original_run)
+        self.assertEqual(str(runtime.market().asks[0].price), "100.07")
+        self.assertIsNone(runtime.get_order(order.order_id))
 
 
 if __name__ == "__main__":

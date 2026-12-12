@@ -13,11 +13,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import orders, scenarios, simulation
 from app.api.engine_runtime import EngineRuntime
 from app.api.runtime import StubRuntime
+from app.api.simulation_runtime import SimulationRuntime
 from app.realtime.broadcaster import Broadcaster
 
 
-async def _market_loop(runtime: StubRuntime | EngineRuntime) -> None:
-    """Send capped snapshots; the real simulation loop will plug in here."""
+async def _market_loop(runtime: StubRuntime | EngineRuntime | SimulationRuntime) -> None:
+    """Advance the market and send capped snapshots on one event loop."""
     while True:
         await asyncio.sleep(0.2)
         runtime.tick()
@@ -25,10 +26,14 @@ async def _market_loop(runtime: StubRuntime | EngineRuntime) -> None:
 
 def create_app(mode: str | None = None) -> FastAPI:
     broadcaster = Broadcaster()
-    selected_mode = mode or os.getenv("BACKEND_MODE", "engine")
-    if selected_mode not in ("engine", "stub"):
-        raise ValueError("BACKEND_MODE must be 'engine' or 'stub'")
-    runtime = EngineRuntime(broadcaster) if selected_mode == "engine" else StubRuntime(broadcaster)
+    selected_mode = mode or os.getenv("BACKEND_MODE", "simulation")
+    if selected_mode not in ("simulation", "engine", "stub"):
+        raise ValueError("BACKEND_MODE must be 'simulation', 'engine' or 'stub'")
+    runtime = {
+        "simulation": SimulationRuntime,
+        "engine": EngineRuntime,
+        "stub": StubRuntime,
+    }[selected_mode](broadcaster)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
