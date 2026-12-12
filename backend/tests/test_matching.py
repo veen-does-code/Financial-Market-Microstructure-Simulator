@@ -146,3 +146,93 @@ def test_public_field_names_and_enum_values():
     assert set(RejectReason) == {
         "INVALID_QUANTITY", "INVALID_PRICE", "NO_LIQUIDITY", "UNKNOWN_ORDER", "ALREADY_FINAL",
     }
+
+
+@pytest.mark.parametrize("side", ["BUY", "SELL"])
+def test_market_on_empty_book_cannot_fill_when_liquidity_arrives_later(side):
+    engine = Engine()
+    empty = market(engine, side, 3, tick=0)
+    assert empty.rejected == "NO_LIQUIDITY"
+    assert empty.order.status == "CANCELLED" and empty.order.cancelled_qty == 3
+    assert empty.trades == empty.trace.fills == []
+    assert empty.trace.best_bid_before is None and empty.trace.best_ask_before is None
+    assert empty.trace.mid_before is None and empty.trace.avg_price is None
+    assert empty.trace.levels_consumed == 0
+    assert_accounting(engine, empty)
+
+    opposite = "SELL" if side == "BUY" else "BUY"
+    maker = limit(engine, opposite, 100, 3)
+    assert maker.status == "OPEN" and maker.resting_qty == 3
+    assert engine.get_order(empty.order.id) == empty.order
+    assert engine.snapshot().last_trade_price is None
+
+
+@pytest.mark.parametrize(("order_type", "price"), [("LIMIT", 101), ("MARKET", None)])
+def test_self_cross_preserves_fifo_across_owners(order_type, price):
+    engine = Engine()
+    first = limit(engine, "SELL", 100, 2)
+    own = engine.submit(NewOrder("user", "SELL", "LIMIT", 3, 100, 1)).order
+    last = limit(engine, "SELL", 100, 4)
+
+    result = engine.submit(NewOrder("user", "BUY", order_type, 4, price, 1))
+    assert result.order.id != own.id and result.order.status == "FILLED"
+    assert result.trace.fills == [
+        TraceFill(1, first.id, 100, 2, 9, 7),
+        TraceFill(2, own.id, 100, 2, 7, 5),
+    ]
+    assert engine.get_order(own.id).resting_qty == 1
+    assert engine.get_order(last.id) == last
+    assert engine.snapshot().asks == [BookLevel(100, 5, 2)]
+    assert_accounting(engine, result)
+
+
+@pytest.mark.parametrize(("side", "opposite", "better", "outside"), [
+    ("BUY", "SELL", 99, 101),
+    ("SELL", "BUY", 101, 99),
+])
+def test_limit_sweeps_to_boundary_then_remainder_trades_as_maker(side, opposite, better, outside):
+    engine = Engine()
+    limit(engine, opposite, better, 2)
+    limit(engine, opposite, 100, 3)
+    untouched = limit(engine, opposite, outside, 4)
+
+    incoming = engine.submit(NewOrder("user", side, "LIMIT", 9, 100, 2))
+    assert [(t.price, t.quantity) for t in incoming.trades] == [(better, 2), (100, 3)]
+    assert incoming.order.resting_qty == 4
+    assert_accounting(engine, incoming)
+
+    # A later trade updates the order's cumulative fill, but its arrival trace stays fixed.
+    take = engine.submit(NewOrder("noise-1", opposite, "MARKET", 3, None, 3))
+    assert take.trace.fills == [TraceFill(1, incoming.order.id, 100, 3, 4, 1)]
+    assert_accounting(engine, take)
+    assert engine.get_order(incoming.order.id).resting_qty == 1
+
+    cancelled = engine.cancel(incoming.order.id)
+    assert cancelled.cancelled_qty == 1
+    assert cancelled.order.status == "CANCELLED" and cancelled.order.filled_qty == 8
+    assert engine.get_order(untouched.id) == untouched
+    assert incoming.trace.filled_qty == 5 and incoming.trace.unfilled_qty == 4
+
+
+@pytest.mark.parametrize(("side", "opposite", "direction"), [("BUY", "SELL", 1), ("SELL", "BUY", -1)])
+def test_oversized_sweep_executes_beyond_visible_depth(side, opposite, direction):
+    engine = Engine()
+    prices = [10_000 + direction * i for i in range(64)]
+    for price in reversed(prices):
+        limit(engine, opposite, price, 30)
+        limit(engine, opposite, price, 70)
+    before = engine.snapshot()
+    assert len(before.asks if side == "BUY" else before.bids) == 10
+
+    result = market(engine, side, 10_000)
+    assert result.order.status == "PARTIALLY_FILLED"
+    assert (result.order.filled_qty, result.order.cancelled_qty) == (6_400, 3_600)
+    assert [(t.price, t.quantity) for t in result.trades] == [
+        (price, size) for price in prices for size in (30, 70)
+    ]
+    assert len({t.id for t in result.trades}) == len(result.trades)
+    assert len({t.maker_order_id for t in result.trades}) == len(result.trades)
+    assert result.trace.levels_consumed == 64
+    assert result.trace.avg_price == sum(prices) / len(prices)
+    assert engine.snapshot() == Snapshot(5, [], [], None, None, None, prices[-1], None)
+    assert_accounting(engine, result)
