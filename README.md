@@ -18,6 +18,25 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --workers 1
 pytest
 ```
+## Run frontend
+
+Prerequisites: Node.js 22.12 or newer and npm.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 in your browser.
+
+The frontend runs in fixture mode by default, so no backend connection is required.
+
+To verify the production build:
+
+```bash
+npm run build
+```
 
 See `docs/architecture.md`, `docs/contracts.md`, `docs/ROLES.md` and `CONTRIBUTING.md`.
 
