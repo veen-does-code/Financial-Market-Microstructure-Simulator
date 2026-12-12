@@ -153,3 +153,58 @@ def test_public_results_cannot_mutate_engine_state():
         engine.get_order(maker.id).quantity = 400
     engine.snapshot().bids.clear()
     assert engine.snapshot().bids == [BookLevel(100, 3, 1)]
+
+
+@pytest.mark.parametrize("quantity", [0, -1])
+@pytest.mark.parametrize("has_liquidity", [False, True])
+def test_invalid_market_quantity_is_rejected_before_matching(quantity, has_liquidity):
+    engine = Engine()
+    if has_liquidity:
+        engine.submit(quote("SELL", 100, 5, tick=0))
+    before = engine.snapshot()
+
+    result = engine.submit(NewOrder("user", "BUY", "MARKET", quantity, None, 0))
+    assert result.rejected == "INVALID_QUANTITY"
+    assert result.order.status == "REJECTED" and result.order.filled_qty == 0
+    assert result.trades == result.trace.fills == []
+    assert engine.snapshot() == before
+
+
+def test_mass_cancellation_preserves_live_depth_and_fifo_when_a_level_reopens():
+    engine = Engine()
+    # Ten levels of 50 orders each. Leave gaps at the head, middle and tail.
+    orders = [engine.submit(quote("SELL", 100 + i // 50, 2)).order for i in range(500)]
+    survivors = {49, 102, 144, 497}
+    for index, order in enumerate(orders):
+        if index not in survivors:
+            assert engine.cancel(order.id).cancelled_qty == 2
+
+    # Price 104 still has cancelled entries waiting for lazy cleanup.
+    replacement = engine.submit(quote("SELL", 104, 3)).order
+    assert engine.cancel(orders[200].id).rejected == "ALREADY_FINAL"
+    assert engine.snapshot().asks == [
+        BookLevel(100, 2, 1), BookLevel(102, 4, 2), BookLevel(104, 3, 1), BookLevel(109, 2, 1),
+    ]
+    assert engine.snapshot(2).asks == [BookLevel(100, 2, 1), BookLevel(102, 4, 2)]
+    sweep = engine.submit(NewOrder("user", "BUY", "MARKET", 11, None, 2))
+    assert [t.maker_order_id for t in sweep.trades] == [
+        orders[49].id, orders[102].id, orders[144].id, replacement.id, orders[497].id,
+    ]
+    assert sweep.order.status == "FILLED"
+    assert engine.snapshot().asks == []
+
+
+def test_reset_reseeds_over_live_and_cancelled_orders_without_reusing_ids():
+    engine = Engine()
+    old = engine.submit(quote("BUY", 100, 7)).order
+    cancelled = engine.submit(quote("BUY", 100, 3)).order
+    engine.cancel(cancelled.id)
+    engine.reset([quote("BUY", 100, 4, tick=0)])
+
+    for order in (old, cancelled):
+        assert engine.get_order(order.id) is None
+        assert engine.cancel(order.id) == CancelResult(None, 0, "UNKNOWN_ORDER")
+    assert engine.snapshot().bids == [BookLevel(100, 4, 1)]
+    sweep = engine.submit(NewOrder("user", "SELL", "MARKET", 5, None, 1))
+    assert (sweep.order.filled_qty, sweep.order.cancelled_qty) == (4, 1)
+    assert engine.snapshot().bids == []
