@@ -19,7 +19,7 @@ The fixture file is `backend/fixtures/ws_events.json`.
 | POST | `/api/v1/simulation/pause` | — | `SimulationView` |
 | POST | `/api/v1/simulation/reset` | — | `SimulationView`; new `run_id` |
 | POST | `/api/v1/simulation/speed` | `{"multiplier":2}` | `SimulationView`; multiplier must be `(0, 10]` |
-| POST | `/api/v1/scenarios/{name}` | — | `503` until scenario rules are implemented |
+| POST | `/api/v1/scenarios/{name}` | — | `ScenarioView` with `status: "STARTED"` in simulation mode |
 
 `OrderRequest` uses `symbol` (currently `DEMO` only; optional), `side` (`BUY`
 or `SELL`), `type` (`MARKET` or `LIMIT`), positive integer `quantity`, and
@@ -59,6 +59,15 @@ stub emits the five non-snapshot samples once, then static snapshots every
 order events are sent immediately. A slow WebSocket client is disconnected
 instead of silently losing events.
 
+In simulation mode, `POST /api/v1/scenarios/{name}` starts the named M2
+scenario and immediately emits `scenario_update` with `run_id`, `scenario`,
+`status: "STARTED"`, `sim_tick`, and `ends_tick`. Replacing a scenario emits
+`ENDED` for the previous one before `STARTED` for the new one. The tick loop
+emits `ENDED` when a scenario expires. Five ticks after a filled user order,
+an `order_update` repeats its current order fields and adds `taker_order_id`
+and numeric `impact_ticks_5` (in tick units; it may be null if no reference
+price or later mid is available).
+
 ## Current implementation and integration handoffs
 
 `GET /api/v1/market` includes `"mode":"simulation"` by default. M1's engine
@@ -67,8 +76,8 @@ decimal strings at the API boundary. M2's seeded simulation supplies market
 maker, noise, and momentum agents. Start, pause, reset and speed control the
 single tick loop. User orders enter the same engine through M2's
 `submit_external`; fills and maker updates come from actual engine trades.
-Scenario triggers still return `503` because scenario rules are absent from the
-merged simulation module. Live fill explanations still require M5.
+Scenario triggers now use M2's merged rules. Live fill explanations still
+require M5.
 
 With `BACKEND_MODE=stub`, the fixture server accepts limit orders and returns
 market orders as `UNFILLED`. It does not match orders, create fills or change
@@ -77,8 +86,9 @@ M4 build the frontend against stable HTTP and WebSocket routes.
 
 - **M1 (Aashir):** the merged `Engine`, `NewOrder`, `SubmitResult`, `Trade`,
   `ExecutionTrace`, `CancelResult` and `TICK_SIZE` are wired through M3's adapter.
-- **M2:** the merged `Simulation` and `market_metrics` are wired. Per-order
-  metrics and scenarios remain to be connected when their implementation lands.
+- **M2:** the merged `Simulation`, `market_metrics`, scenarios, and five-tick
+  impact updates are wired. Other per-order metrics remain available inside
+  the simulation loop for M5's explanation integration.
 - **M4:** check the fixture and schema field names against TypeScript types;
   use the WebSocket envelope's `run_id` to discard old-run events after reset.
 - **M5:** confirm the explanation output contract; M3 will publish
