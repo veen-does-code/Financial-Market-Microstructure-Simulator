@@ -48,9 +48,7 @@ export default function OrderTicket({
         };
         if (fixtureMode) {
           M(
-            "Fixture request validated: " +
-              JSON.stringify(order) +
-              " — no execution simulated.",
+            "Demo order checked. Open the live workspace to execute a trade.",
           );
           return;
         }
@@ -59,7 +57,7 @@ export default function OrderTicket({
         try {
   const result = await submitOrder(order);
   onSubmitted(result);
-  M("Order received. See execution intelligence.");
+  M("Order received. See your order explanation below.");
 } catch (err) {
   M(String(err));
 } finally {
@@ -77,8 +75,8 @@ export default function OrderTicket({
             className={
               s === side
                 ? s === "BUY"
-                  ? "bg-emerald-700"
-                  : "bg-rose-700"
+                  ? "order-buy"
+                  : "order-sell"
                 : "bg-slate-800"
             }
           >
@@ -98,7 +96,7 @@ export default function OrderTicket({
       </label>
       <div className="ticket-note">
         {type === "MARKET"
-          ? "Execute against available liquidity."
+          ? "Trade at the best available prices."
           : "Execute at your limit price or better."}
       </div>
       <label>
@@ -137,12 +135,12 @@ export default function OrderTicket({
       )}
       <button
         disabled={!enabled || busy}
-        className={`w-full ${side === "BUY" ? "bg-emerald-700" : "bg-rose-700"}`}
+        className={`w-full ${side === "BUY" ? "order-buy" : "order-sell"}`}
       >
-        {busy ? "Submitting…" : `${side} DEMO`}
+        {busy ? "Submitting…" : fixtureMode ? "Check practice order" : `${side === "BUY" ? "Buy" : "Sell"} DEMO`}
       </button>
-      <p role="status" className="text-xs break-words text-slate-400">
-        {message || "Virtual orders only. No real money."}
+      <p role="status" className="text-xs break-words muted">
+        {message || (fixtureMode ? "Replay mode lets you check a practice order." : !enabled ? "Orders open when the exchange connects." : "Virtual funds only.")}
       </p>
     </form>
   );

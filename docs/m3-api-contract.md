@@ -55,9 +55,13 @@ simulation also publishes live `metrics_update` messages with decimal-string
 depth and volume fields, and numeric basis-point and imbalance fields. The
 frontend `vwap` summary is rounded to 0.001 price units. Starting the
 stub emits the five non-snapshot samples once, then static snapshots every
-200 ms. Snapshots are capped at 5 Hz and 10 levels per side; real trade and
-order events are sent immediately. A slow WebSocket client is disconnected
-instead of silently losing events.
+200 ms. The market loop sends at 5 Hz and snapshots contain at most 10 levels
+per side; control changes can also send an immediate snapshot. Trades and
+order updates are queued immediately. Under backpressure, older queued book
+and metrics state is replaced before a trade or order update is dropped. If
+critical events alone fill the queue, the server closes that client so it can
+reconnect. Each connection starts with a fresh full snapshot; the frontend
+retries with exponential backoff and refreshes the selected order over REST.
 
 In simulation mode, `POST /api/v1/scenarios/{name}` starts the named M2
 scenario and immediately emits `scenario_update` with `run_id`, `scenario`,

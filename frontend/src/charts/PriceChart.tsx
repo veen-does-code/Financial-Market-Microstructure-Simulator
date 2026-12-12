@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   createChart,
   CandlestickSeries,
-  LineSeries,
+  AreaSeries,
   HistogramSeries,
   ColorType,
   type UTCTimestamp,
@@ -10,7 +10,7 @@ import {
 import type { Trade } from "../types/market";
 export default function PriceChart({ trades }: { trades: Trade[] }) {
   const host = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<"candles" | "line">("candles");
+  const [mode, setMode] = useState<"candles" | "line">("line");
   const [interval, setInterval] = useState(5);
   const chartRef = useRef<ReturnType<typeof createChart> | null>(null);
   const candle = useRef<ReturnType<typeof makeCandle> | null>(null),
@@ -18,15 +18,15 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
     volume = useRef<ReturnType<typeof makeVolume> | null>(null);
   function makeCandle(c: ReturnType<typeof createChart>) {
     return c.addSeries(CandlestickSeries, {
-      upColor: "#34d399",
-      downColor: "#fb7185",
+      upColor: "#84c5ae",
+      downColor: "#e291a7",
       borderVisible: false,
-      wickUpColor: "#34d399",
-      wickDownColor: "#fb7185",
+      wickUpColor: "#84c5ae",
+      wickDownColor: "#e291a7",
     });
   }
   function makeLine(c: ReturnType<typeof createChart>) {
-    return c.addSeries(LineSeries, { color: "#2dd4bf", lineWidth: 2 });
+    return c.addSeries(AreaSeries, { lineColor: "#f3f2f5", topColor: "#bab6ca12", bottomColor: "#bab6ca00", lineWidth: 2, pointMarkersVisible: false });
   }
   function makeVolume(c: ReturnType<typeof createChart>) {
     return c.addSeries(HistogramSeries, {
@@ -41,13 +41,13 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
     const c = createChart(host.current, {
       autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: "#101923" },
-        textColor: "#8496aa",
+        background: { type: ColorType.Solid, color: "#0c0b10" },
+        textColor: "#aaa9b0",
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: "#1d2937" },
-        horzLines: { color: "#1d2937" },
+        vertLines: { visible: false },
+        horzLines: { color: "#252429" },
       },
       timeScale: {
         timeVisible: true,
@@ -114,7 +114,7 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
       data.map((b) => ({
         time: b.time,
         value: b.value,
-        color: b.close >= b.open ? "#34d39955" : "#fb718555",
+        color: "#aa8cc777",
       })),
     );
     candle.current?.applyOptions({ visible: mode === "candles" });
@@ -123,7 +123,7 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
       const timeScale = chartRef.current?.timeScale();
 
       timeScale?.setVisibleLogicalRange({
-        from: data.length - 80,
+        from: Math.max(-1, data.length - 80),
         to: data.length + 5,
       });
 
@@ -169,10 +169,11 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
           Fit
         </button>
       </div>
-      <div ref={host} className="chart-host" />
-      {!trades.length && <p className="empty">Waiting for executed trades.</p>}
+      <div className="plot"><div ref={host} className="chart-host" />
+        {!trades.length && <p className="chart-empty">The chart begins with the first trade.</p>}
+      </div>
       <div className="panel-foot">
-        Trade-derived OHLC and volume · display aggregation only
+        Price in rupees · Bars show the quantity traded
       </div>
     </>
   );

@@ -35,7 +35,7 @@ export default function FillExplanation({ order, connected }: {
         <dd>{detail.numbers[key] ?? (key === "impact_ticks_5" && detail.impact_status === "pending" ? "Pending" : "—")}</dd>
       </div>)}
     </dl>}
-    {detail?.narrated && <aside className="border-l-2 border-teal-400 pl-3">
+    {detail?.narrated && <aside className="border-l-2 narration pl-3">
       <strong>Featherless AI · Plain language</strong><p>{detail.narrated}</p>
     </aside>}
   </div>;
