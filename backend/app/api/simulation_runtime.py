@@ -1,0 +1,92 @@
+"""M3 transport adapter for M2's merged tick loop and metrics."""
+
+import os
+from dataclasses import asdict
+from decimal import Decimal, ROUND_HALF_UP
+from uuid import uuid4
+
+from app.analytics.metrics import market_metrics
+from app.api.engine_runtime import EngineRuntime, display_price
+from app.engine import NewOrder, TICK_SIZE
+from app.models.schemas import OrderRequest, OrderView, ScenarioName, SimulationStatus, SimulationView
+from app.realtime.broadcaster import Broadcaster
+from app.simulation.clock import Simulation
+from app.simulation.config import SimConfig
+
+
+def _price_text(ticks: int | float | None) -> str | None:
+    value = display_price(ticks)
+    return str(value) if value is not None else None
+
+
+class SimulationRuntime(EngineRuntime):
+    mode = "simulation"
+
+    def __init__(self, broadcaster: Broadcaster) -> None:
+        super().__init__(broadcaster, seed_book=False)
+        config = SimConfig(seed=int(os.getenv("SIMULATION_SEED", "42")))
+        self.simulation_loop = Simulation(self.engine, config)
+        self._dirty = True
+
+    def submit(self, request: OrderRequest) -> OrderView:
+        price = int(request.limit_price / TICK_SIZE) if request.limit_price is not None else None
+        result = self.simulation_loop.submit_external(NewOrder(
+            owner="user", side=request.side, type=request.type,
+            quantity=request.quantity, price=price, sim_tick=self.simulation_loop.tick,
+        ))
+        view = self._publish_result(result, request)
+        assert view is not None
+        self._publish_metrics()
+        return view
+
+    def cancel(self, order_id: str) -> OrderView | None:
+        view = super().cancel(order_id)
+        if view is not None:
+            self._publish_metrics()
+        return view
+
+    def reset(self) -> SimulationView:
+        self.run_id = str(uuid4())
+        self.status = SimulationStatus.PAUSED
+        self.speed = 1.0
+        self._tick_fraction = 0.0
+        self._user_orders.clear()
+        self._fills.clear()
+        self.simulation_loop.reset()
+        self._dirty = False
+        self.broadcaster.publish("book_snapshot", self.run_id, self.market().model_dump(mode="json"))
+        self._publish_metrics()
+        return self.simulation()
+
+    def scenario(self, name: ScenarioName) -> None:
+        raise NotImplementedError(f"{name} is not implemented in the merged simulation module")
+
+    def _publish_metrics(self) -> None:
+        snapshot = self.engine.snapshot(depth=10)
+        metrics = market_metrics(snapshot, list(self.simulation_loop.recent_trades))
+        payload = asdict(metrics)
+        for field in ("best_bid", "best_ask", "mid", "spread", "last_trade_price", "vwap_window"):
+            payload[field] = _price_text(payload[field])
+        raw_vwap = payload["vwap_window"]
+        payload["vwap"] = (
+            str(Decimal(raw_vwap).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
+            if raw_vwap is not None else None
+        )  # Frontend summary field, rounded to 0.001 price units.
+        self.broadcaster.publish("metrics_update", self.run_id, payload)
+
+    def tick(self) -> None:
+        if self.status is SimulationStatus.RUNNING:
+            self._tick_fraction += self.simulation_loop.cfg.ticks_per_second * 0.2 * self.speed
+            whole_ticks = int(self._tick_fraction)
+            self._tick_fraction -= whole_ticks
+            for _ in range(whole_ticks):
+                step = self.simulation_loop.step()
+                for result in step.results:
+                    self._publish_result(result, None)
+            self._dirty = True
+        if self.status is SimulationStatus.RUNNING or self._dirty:
+            self.broadcaster.publish(
+                "book_snapshot", self.run_id, self.market().model_dump(mode="json")
+            )
+            self._publish_metrics()
+            self._dirty = False
