@@ -115,7 +115,7 @@ function App() {
       <div className="dashboard">
         <div className="stack">
           <Panel title="Price action" tag="DEMO">
-            <PriceChart trades={state.trades} />
+            <PriceChart key={state.run} trades={state.trades} />
           </Panel>
           <Panel title="My orders" tag={`${state.orders.length} orders`}>
             <div className="orders">

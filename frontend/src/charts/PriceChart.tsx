@@ -49,7 +49,14 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
         vertLines: { color: "#1d2937" },
         horzLines: { color: "#1d2937" },
       },
-      timeScale: { timeVisible: true, secondsVisible: true },
+      timeScale: {
+        timeVisible: true,
+        secondsVisible: true,
+        barSpacing: 8,
+        minBarSpacing: 3,
+        rightOffset: 5,
+        shiftVisibleRangeOnNewBar: true,
+      },
       rightPriceScale: { scaleMargins: { top: 0.1, bottom: 0.25 } },
     });
     chartRef.current = c;
@@ -113,7 +120,13 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
     candle.current?.applyOptions({ visible: mode === "candles" });
     line.current?.applyOptions({ visible: mode === "line" });
     if (data.length && !fitted.current) {
-      chartRef.current?.timeScale().fitContent();
+      const timeScale = chartRef.current?.timeScale();
+
+      timeScale?.setVisibleLogicalRange({
+        from: data.length - 80,
+        to: data.length + 5,
+      });
+
       fitted.current = true;
     }
     if (!data.length) fitted.current = false;
@@ -146,6 +159,12 @@ export default function PriceChart({ trades }: { trades: Trade[] }) {
             </button>
           ))}
         </div>
+        <button
+          onClick={() => chartRef.current?.timeScale().scrollToRealTime()}
+        >
+          Live
+        </button>
+
         <button onClick={() => chartRef.current?.timeScale().fitContent()}>
           Fit
         </button>

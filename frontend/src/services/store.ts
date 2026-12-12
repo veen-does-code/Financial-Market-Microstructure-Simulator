@@ -13,7 +13,7 @@ export function reduce(state: State, e: MarketEvent): State {
     e.event === "trade" &&
     !s.trades.some((t) => t.trade_id === e.payload.trade_id)
   )
-    next.trades = [...s.trades, e.payload].slice(-1000);
+    next.trades = [...s.trades, e.payload].slice(-10000);
   if (e.event === "order_update") {
     const order = e.payload;
     next.orders = [
