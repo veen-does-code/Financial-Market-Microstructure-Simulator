@@ -190,6 +190,61 @@ class _RecordingBroadcaster(Broadcaster):
 
 
 class SimulationIntegrationTests(unittest.TestCase):
+    def test_scenario_route_returns_started_and_broadcasts_event(self) -> None:
+        with TestClient(create_app(mode="simulation")) as client:
+            with client.websocket_connect("/ws/market") as socket:
+                snapshot = socket.receive_json()
+                response = client.post("/api/v1/scenarios/NEWS_SHOCK")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {
+                    "run_id": snapshot["run_id"], "scenario": "NEWS_SHOCK", "status": "STARTED",
+                })
+                update = socket.receive_json()
+                self.assertEqual(update["event"], "scenario_update")
+                self.assertEqual(update["run_id"], snapshot["run_id"])
+                self.assertEqual(update["payload"]["scenario"], "NEWS_SHOCK")
+                self.assertEqual(update["payload"]["status"], "STARTED")
+                self.assertEqual(update["payload"]["sim_tick"], 0)
+                self.assertGreater(update["payload"]["ends_tick"], 0)
+
+    def test_scenario_replacement_and_expiry_publish_ended(self) -> None:
+        broadcaster = _RecordingBroadcaster()
+        runtime = SimulationRuntime(broadcaster)
+        runtime.scenario("NEWS_SHOCK")
+        runtime.simulation_loop.cfg.scenarios.drought.duration_ticks = 2
+        runtime.scenario("LIQUIDITY_DROUGHT")
+        updates = [payload for event, payload in broadcaster.events if event == "scenario_update"]
+        self.assertEqual([(item["scenario"], item["status"]) for item in updates], [
+            ("NEWS_SHOCK", "STARTED"),
+            ("NEWS_SHOCK", "ENDED"),
+            ("LIQUIDITY_DROUGHT", "STARTED"),
+        ])
+        runtime.start()
+        runtime.tick()
+        updates = [payload for event, payload in broadcaster.events if event == "scenario_update"]
+        self.assertEqual(updates[-1]["scenario"], "LIQUIDITY_DROUGHT")
+        self.assertEqual(updates[-1]["status"], "ENDED")
+        self.assertEqual(updates[-1]["sim_tick"], 2)
+        self.assertIsNone(runtime.simulation_loop.scenario_status())
+
+    def test_five_tick_impact_is_published_on_order_update(self) -> None:
+        broadcaster = _RecordingBroadcaster()
+        runtime = SimulationRuntime(broadcaster)
+        order = runtime.submit(OrderRequest(side="BUY", type="MARKET", quantity=110))
+        self.assertNotIn("impact_ticks_5", [
+            payload for event, payload in broadcaster.events if event == "order_update"
+        ][-1])
+        runtime.start()
+        for _ in range(3):
+            runtime.tick()
+        updates = [payload for event, payload in broadcaster.events
+                   if event == "order_update" and "impact_ticks_5" in payload]
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(updates[0]["order_id"], order.order_id)
+        self.assertEqual(updates[0]["taker_order_id"], order.order_id)
+        self.assertEqual(updates[0]["impact_ticks_5"],
+                         runtime.simulation_loop.get_order_metrics(order.order_id).impact_ticks_5)
+
     def test_merged_agents_move_the_real_book_and_publish_metrics(self) -> None:
         broadcaster = _RecordingBroadcaster()
         runtime = SimulationRuntime(broadcaster)

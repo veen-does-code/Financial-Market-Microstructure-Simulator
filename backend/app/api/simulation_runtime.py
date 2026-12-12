@@ -8,10 +8,13 @@ from uuid import uuid4
 from app.analytics.metrics import market_metrics
 from app.api.engine_runtime import EngineRuntime, display_price
 from app.engine import NewOrder, TICK_SIZE
-from app.models.schemas import OrderRequest, OrderView, ScenarioName, SimulationStatus, SimulationView
+from app.models.schemas import (
+    OrderRequest, OrderView, ScenarioName, ScenarioView, SimulationStatus, SimulationView,
+)
 from app.realtime.broadcaster import Broadcaster
 from app.simulation.clock import Simulation
 from app.simulation.config import SimConfig
+from app.simulation.scenarios import ScenarioEvent
 
 
 def _price_text(ticks: int | float | None) -> str | None:
@@ -58,8 +61,19 @@ class SimulationRuntime(EngineRuntime):
         self._publish_metrics()
         return self.simulation()
 
-    def scenario(self, name: ScenarioName) -> None:
-        raise NotImplementedError(f"{name} is not implemented in the merged simulation module")
+    def scenario(self, name: ScenarioName) -> ScenarioView:
+        for event in self.simulation_loop.start_scenario(name):
+            self._publish_scenario_event(event)
+        return ScenarioView(run_id=self.run_id, scenario=name, status="STARTED")
+
+    def _publish_scenario_event(self, event: ScenarioEvent) -> None:
+        self.broadcaster.publish("scenario_update", self.run_id, {
+            "run_id": self.run_id,
+            "scenario": event.name,
+            "status": event.state,
+            "sim_tick": event.sim_tick,
+            "ends_tick": event.ends_tick,
+        })
 
     def _publish_metrics(self) -> None:
         snapshot = self.engine.snapshot(depth=10)
@@ -83,6 +97,15 @@ class SimulationRuntime(EngineRuntime):
                 step = self.simulation_loop.step()
                 for result in step.results:
                     self._publish_result(result, None)
+                for event in step.scenario_events:
+                    self._publish_scenario_event(event)
+                for metrics in step.impact_updates:
+                    order = self.get_order(metrics.taker_order_id)
+                    if order is not None:
+                        payload = order.model_dump(mode="json")
+                        payload["taker_order_id"] = metrics.taker_order_id
+                        payload["impact_ticks_5"] = metrics.impact_ticks_5
+                        self.broadcaster.publish("order_update", self.run_id, payload)
             self._dirty = True
         if self.status is SimulationStatus.RUNNING or self._dirty:
             self.broadcaster.publish(
