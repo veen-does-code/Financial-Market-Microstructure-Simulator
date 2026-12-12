@@ -1,0 +1,69 @@
+{
+  "seed": 42,
+  "start_price": 10000,
+  "ticks_per_second": 10,
+  "view_depth": 5,
+  "trade_window": 200,
+  "seed_levels": 10,
+  "seed_qty": 60,
+  "seed_step": 3,
+  "noise": {
+    "count": 3,
+    "rate_per_tick": 0.6,
+    "market_prob": 0.25,
+    "max_qty": 8,
+    "max_offset": 12,
+    "cross_ticks": 2,
+    "ttl_ticks": 40
+  },
+  "maker": {
+    "count": 1,
+    "half_spread": 5,
+    "levels": 4,
+    "level_step": 4,
+    "size_per_level": 40,
+    "max_inventory": 400,
+    "skew_per_100": 2.0,
+    "reversion": 0.03,
+    "track": 0.15
+  },
+  "momentum": {
+    "count": 1,
+    "window": 20,
+    "threshold": 25,
+    "qty": 5,
+    "cooldown": 10
+  },
+  "scenarios": {
+    "drought": {
+      "duration_ticks": 300,
+      "size_mult": 0.15,
+      "spread_mult": 3.0,
+      "max_levels": 2,
+      "noise_rate_mult": 1.3,
+      "noise_market_prob": 0.55,
+      "noise_offset_mult": 3.0
+    },
+    "crash": {
+      "burst_ticks": 10,
+      "burst_qty": 250,
+      "drop_ticks": 200,
+      "recovery_ticks": 150,
+      "size_mult": 0.5,
+      "spread_mult": 2.0,
+      "reversion_mult": 6.0,
+      "noise_buy_prob": 0.35,
+      "maker_inventory_limit": 120,
+      "recovery_buy_prob": 0.62
+    },
+    "news": {
+      "shift_ticks": 120,
+      "duration_ticks": 200,
+      "recovery_ticks": 100,
+      "size_mult": 0.7,
+      "spread_mult": 1.5,
+      "reversion_mult": 6.0,
+      "noise_bias": 0.7
+    }
+  }
+}

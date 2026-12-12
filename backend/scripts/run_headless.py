@@ -21,7 +21,7 @@ from app.simulation.engine_factory import make_engine  # noqa: E402
 
 
 def run(seed: int, ticks: int, every: int = 0) -> dict:
-    sim = Simulation(make_engine(), SimConfig(seed=seed))
+    sim = Simulation(make_engine(), SimConfig.load(seed=seed))
     spreads, mids, one_sided, n_trades = [], [], 0, 0
     for r in sim.run(ticks):
         snap = sim.engine.snapshot(5)
