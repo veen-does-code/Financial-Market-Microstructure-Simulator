@@ -5,7 +5,8 @@ from dataclasses import asdict
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import uuid4
 
-from app.analytics.metrics import market_metrics
+from app.analytics.fill_explanation import describe_fill
+from app.analytics.metrics import market_metrics, order_metrics
 from app.api.engine_runtime import EngineRuntime, display_price
 from app.engine import NewOrder, TICK_SIZE
 from app.models.schemas import (
@@ -33,10 +34,18 @@ class SimulationRuntime(EngineRuntime):
 
     def submit(self, request: OrderRequest) -> OrderView:
         price = int(request.limit_price / TICK_SIZE) if request.limit_price is not None else None
+        last = self.engine.snapshot(1).last_trade_price
         result = self.simulation_loop.submit_external(NewOrder(
             owner="user", side=request.side, type=request.type,
             quantity=request.quantity, price=price, sim_tick=self.simulation_loop.tick,
         ))
+        oid = result.order.id
+        metrics = self.simulation_loop.get_order_metrics(oid)
+        if metrics is not None:
+            self._pending[oid] = result.trace
+        self._details[oid] = describe_fill(
+            result.trace, metrics or order_metrics(result.trace, last), pending=metrics is not None
+        )
         view = self._publish_result(result, request)
         assert view is not None
         self._publish_metrics()
@@ -55,6 +64,7 @@ class SimulationRuntime(EngineRuntime):
         self._tick_fraction = 0.0
         self._user_orders.clear()
         self._fills.clear()
+        self._clear_explanations()
         self.simulation_loop.reset()
         self._dirty = False
         self.broadcaster.publish("book_snapshot", self.run_id, self.market().model_dump(mode="json"))
@@ -100,12 +110,18 @@ class SimulationRuntime(EngineRuntime):
                 for event in step.scenario_events:
                     self._publish_scenario_event(event)
                 for metrics in step.impact_updates:
-                    order = self.get_order(metrics.taker_order_id)
+                    oid = metrics.taker_order_id
+                    trace = self._pending.pop(oid, None)
+                    if trace is None:
+                        continue
+                    self._details[oid] = describe_fill(trace, metrics, pending=False)
+                    order = self.get_order(oid)
                     if order is not None:
                         payload = order.model_dump(mode="json")
                         payload["taker_order_id"] = metrics.taker_order_id
                         payload["impact_ticks_5"] = metrics.impact_ticks_5
                         self.broadcaster.publish("order_update", self.run_id, payload)
+                        self._publish_explanation(oid)
             self._dirty = True
         if self.status is SimulationStatus.RUNNING or self._dirty:
             self.broadcaster.publish(
