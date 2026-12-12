@@ -1,11 +1,13 @@
-"""Public synchronous engine interface shared by simulation, API and analytics."""
+"""Public synchronous engine interface for the simulation, API and analytics."""
 
-from .matching import Engine, PriceLevel, Snapshot, SubmitResult
-from .order import Order
-from .trace import ExecutionTrace, Fill
+from .matching import Engine, Snapshot, SubmitResult
+from .order import TICK_SIZE, CancelResult, NewOrder, Order, OrderStatus, OrderType, RejectReason, Side
+from .order_book import BookLevel
+from .trace import ExecutionTrace, TraceFill
 from .trade import Trade
 
 __all__ = [
-    "Engine", "ExecutionTrace", "Fill", "Order", "PriceLevel", "Snapshot",
-    "SubmitResult", "Trade",
+    "TICK_SIZE", "BookLevel", "CancelResult", "Engine", "ExecutionTrace", "NewOrder",
+    "Order", "OrderStatus", "OrderType", "RejectReason", "Side", "Snapshot", "SubmitResult",
+    "TraceFill", "Trade",
 ]

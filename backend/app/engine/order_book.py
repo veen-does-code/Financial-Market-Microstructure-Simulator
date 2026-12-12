@@ -1,4 +1,4 @@
-"""Price levels own FIFO queues. The live-order index supports cancellation by ID."""
+"""FIFO at each price, with indexed order history and lazy queue deletion."""
 
 from collections import deque
 from dataclasses import dataclass, field
@@ -8,74 +8,72 @@ from .order import Order, Side
 
 
 @dataclass(frozen=True, slots=True)
-class PriceLevel:
+class BookLevel:
     price: int
     quantity: int
-
-
-@dataclass(slots=True)
-class RestingOrder:
-    id: str
-    side: Side
-    price: int
-    remaining: int
+    order_count: int
 
 
 @dataclass(slots=True)
 class _PriceQueue:
-    orders: deque[RestingOrder] = field(default_factory=deque)
+    ids: deque[str] = field(default_factory=deque)
     quantity: int = 0
+    order_count: int = 0
 
 
 class OrderBook:
     def __init__(self) -> None:
-        self._levels: dict[Side, dict[int, _PriceQueue]] = {"buy": {}, "sell": {}}
-        self._prices: dict[Side, list[int]] = {"buy": [], "sell": []}
-        self._open: dict[str, RestingOrder] = {}
+        self.orders: dict[str, Order] = {}
+        self._levels: dict[Side, dict[int, _PriceQueue]] = {Side.BUY: {}, Side.SELL: {}}
+        self._prices: dict[Side, list[int]] = {Side.BUY: [], Side.SELL: []}
 
-    def rest(self, order: Order, remaining: int) -> None:
-        assert order.price is not None  # Only limit remainders reach the book.
+    def record_submission(self, order: Order) -> None:
+        self.orders[order.id] = order
+        if not order.resting_qty:
+            return
         side, price = order.side, order.price
+        assert price is not None
         levels = self._levels[side]
         if price not in levels:
             levels[price] = _PriceQueue()
-            heappush(self._prices[side], -price if side == "buy" else price)
+            heappush(self._prices[side], -price if side == Side.BUY else price)
 
-        resting = RestingOrder(order.id, side, price, remaining)
         level = levels[price]
-        level.orders.append(resting)
-        level.quantity += remaining
-        self._open[order.id] = resting
+        level.ids.append(order.id)
+        level.quantity += order.resting_qty
+        level.order_count += 1
 
-    def best(self, side: Side) -> RestingOrder | None:
+    def best(self, side: Side) -> Order | None:
         prices, levels = self._prices[side], self._levels[side]
         while prices:
-            price = -prices[0] if side == "buy" else prices[0]
+            price = -prices[0] if side == Side.BUY else prices[0]
             level = levels[price]
-            while level.orders and level.orders[0].remaining == 0:
-                level.orders.popleft()
-            if level.orders:
-                return level.orders[0]
+            while level.ids:
+                first = self.orders[level.ids[0]]
+                if first.resting_qty:
+                    return first
+                level.ids.popleft()
             heappop(prices)
             del levels[price]
         return None
 
-    def reduce(self, order: RestingOrder, quantity: int) -> None:
-        order.remaining -= quantity
-        self._levels[order.side][order.price].quantity -= quantity
-        if order.remaining == 0:
-            del self._open[order.id]
+    def update_resting(self, updated: Order) -> int:
+        """Apply a fill or cancellation in O(1) and return the prior level depth."""
+        previous = self.orders[updated.id]
+        assert previous.price is not None
+        level = self._levels[previous.side][previous.price]
+        depth_before = level.quantity
+        level.quantity -= previous.resting_qty - updated.resting_qty
+        if not updated.resting_qty:
+            level.order_count -= 1
+        self.orders[updated.id] = updated
+        return depth_before
 
-    def cancel(self, order_id: str) -> bool:
-        resting = self._open.get(order_id)
-        if resting is None:
-            return False
-        # Leave a zero-quantity entry in the FIFO until it reaches the head.
-        self.reduce(resting, resting.remaining)
-        return True
-
-    def levels(self, side: Side, depth: int) -> tuple[PriceLevel, ...]:
+    def levels(self, side: Side, depth: int) -> list[BookLevel]:
         levels = self._levels[side]
-        live_prices = (price for price, level in levels.items() if level.quantity)
-        select = nlargest if side == "buy" else nsmallest
-        return tuple(PriceLevel(p, levels[p].quantity) for p in select(depth, live_prices))
+        live_prices = (price for price, level in levels.items() if level.order_count)
+        select = nlargest if side == Side.BUY else nsmallest
+        return [
+            BookLevel(price, levels[price].quantity, levels[price].order_count)
+            for price in select(depth, live_prices)
+        ]

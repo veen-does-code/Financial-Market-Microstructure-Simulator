@@ -1,93 +1,148 @@
-"""Price-time priority, market remainders and one trace entry per trade."""
+"""V2 matching, accounting and execution traces through the public interface."""
+
+from dataclasses import fields
 
 import pytest
 
-from app.engine import Engine, ExecutionTrace, Fill, Order, PriceLevel, Snapshot
+from app.engine import (
+    BookLevel, CancelResult, Engine, ExecutionTrace, NewOrder, Order, OrderStatus,
+    OrderType, RejectReason, Side, Snapshot, SubmitResult, TraceFill, Trade,
+)
 
 
-@pytest.mark.parametrize(("side", "limit_price"), [("buy", 105), ("sell", 95)])
-def test_crossing_limit_executes_at_resting_price(side, limit_price):
+def limit(engine, side, price, quantity, tick=1):
+    return engine.submit(NewOrder("maker-1", side, "LIMIT", quantity, price, tick)).order
+
+
+def market(engine, side, quantity, tick=5):
+    return engine.submit(order_in=NewOrder("user", side, "MARKET", quantity, None, tick))
+
+
+def assert_accounting(engine, result):
+    order, trace = result.order, result.trace
+    assert trace.taker_order_id == order.id and trace.side == order.side
+    assert trace.requested_qty == order.quantity
+    assert trace.unfilled_qty == order.quantity - order.filled_qty
+    assert order.filled_qty + order.cancelled_qty + order.resting_qty == order.quantity
+    assert sum(f.quantity for f in trace.fills) == trace.filled_qty == order.filled_qty
+    assert sum(t.quantity for t in result.trades) == trace.filled_qty
+    for step, (trade, fill) in enumerate(zip(result.trades, trace.fills, strict=True), 1):
+        maker = engine.get_order(trade.maker_order_id)
+        assert maker.filled_qty + maker.cancelled_qty + maker.resting_qty == maker.quantity
+        assert trade.taker_order_id == order.id and trade.taker_side == order.side
+        assert trade.sim_tick == order.sim_tick
+        assert trade.price == maker.price == fill.price
+        assert trade.quantity == fill.quantity
+        assert fill.maker_order_id == maker.id and fill.step == step
+        assert fill.level_depth_before - fill.level_depth_after == fill.quantity
+
+
+@pytest.mark.parametrize(("side", "limit_price"), [("BUY", 105), ("SELL", 95)])
+def test_crossing_limit_executes_at_maker_price(side, limit_price):
     engine = Engine()
-    buying = side == "buy"
-    engine.submit(Order("maker", "sell" if buying else "buy", "limit", 7, 1, "maker", 100))
-    taker = Order("taker", side, "limit", 2, 6, "user", limit_price)
-    result = engine.submit(taker)
+    opposite = "SELL" if side == "BUY" else "BUY"
+    maker = limit(engine, opposite, 100, 7)
+    result = engine.submit(NewOrder("user", side, "LIMIT", 2, limit_price, 6))
+    assert result.order.status == "FILLED" and result.rejected is None
+    assert result.trace.fills == [TraceFill(1, maker.id, 100, 2, 7, 5)]
+    assert result.trace.avg_price == 100 and result.trace.levels_consumed == 1
+    assert engine.get_order(maker.id).status == "PARTIALLY_FILLED"
+    assert engine.get_order(maker.id).resting_qty == 5
+    assert maker.status == "OPEN"  # Previously returned orders are point-in-time values.
+    assert_accounting(engine, result)
 
-    assert result.order == taker
-    assert result.filled_quantity == 2
-    assert result.status == "FILLED"
-    trade, = result.trades
-    assert (trade.price, trade.quantity, trade.timestamp) == (100, 2, 6)
-    assert (trade.buy_order_id, trade.sell_order_id) == (
-        ("taker", "maker") if buying else ("maker", "taker")
+
+@pytest.mark.parametrize(("side", "best", "worse"), [("BUY", 100, 102), ("SELL", 102, 100)])
+def test_market_sweep_price_priority_fifo_and_level_depth(side, best, worse):
+    engine = Engine()
+    opposite = "SELL" if side == "BUY" else "BUY"
+    far = limit(engine, opposite, worse, 6)
+    first = limit(engine, opposite, best, 2)
+    second = limit(engine, opposite, best, 4)
+    limit(engine, side, 98 if side == "BUY" else 104, 1)
+    before = engine.snapshot()
+    result = market(engine, side, 9)
+    assert result.order.status == "FILLED" and result.order.resting_qty == 0
+    assert first.seq < second.seq < result.order.seq
+    assert result.trace.fills == [
+        TraceFill(1, first.id, best, 2, 6, 4),
+        TraceFill(2, second.id, best, 4, 4, 0),
+        TraceFill(3, far.id, worse, 3, 6, 3),
+    ]
+    trace = result.trace
+    assert (trace.best_bid_before, trace.best_ask_before, trace.mid_before) == (
+        before.best_bid, before.best_ask, before.mid,
     )
-    assert result.trace == ExecutionTrace(taker, (Fill("maker", 100, 2, 1),))
-    snapshot = engine.snapshot(1)
-    assert (snapshot.asks if buying else snapshot.bids) == (PriceLevel(100, 5),)
-    assert snapshot.last_trade_price == 100
+    assert trace.avg_price == pytest.approx((best * 6 + worse * 3) / 9)
+    assert trace.levels_consumed == 2
+    assert [t.id for t in result.trades] == ["T-000001", "T-000002", "T-000003"]
+    assert [t.seq for t in result.trades] == list(range(result.order.seq + 1, result.order.seq + 4))
+    assert engine.get_order(first.id).status == engine.get_order(second.id).status == "FILLED"
+    assert engine.snapshot().last_trade_price == worse
+    assert_accounting(engine, result)
+
+    later = limit(engine, opposite, worse, 2, tick=6)
+    following = market(engine, side, 3, tick=7)
+    assert result.trades[-1].seq < later.seq < following.order.seq < following.trades[0].seq
+    assert following.trace.fills == [TraceFill(1, far.id, worse, 3, 5, 2)]
 
 
-@pytest.mark.parametrize(("side", "best", "next_price"), [
-    ("buy", 100, 102), ("sell", 102, 100),
-])
-def test_market_sweeps_by_price_then_fifo_and_reconciles_trace(side, best, next_price):
+@pytest.mark.parametrize(("side", "outside"), [("BUY", 101), ("SELL", 99)])
+def test_limit_remainder_rests_and_respects_its_limit(side, outside):
     engine = Engine()
-    resting_side = "sell" if side == "buy" else "buy"
-    for order_id, price, quantity in [
-        ("worse", next_price, 6), ("first", best, 2), ("second", best, 4),
-    ]:
-        engine.submit(Order(order_id, resting_side, "limit", quantity, 1, "maker", price))
-    taker = Order("sweep", side, "market", 9, 2, "user")
-    result = engine.submit(taker)
-
-    assert result.status == "FILLED"
-    assert result.trace == ExecutionTrace(taker, (
-        Fill("first", best, 2, 1), Fill("second", best, 4, 2), Fill("worse", next_price, 3, 3),
-    ))
-    for trade, fill in zip(result.trades, result.trace.fills, strict=True):
-        assert (trade.price, trade.quantity) == (fill.price, fill.quantity)
-        counterparties = (trade.buy_order_id, trade.sell_order_id)
-        expected = (taker.id, fill.resting_order_id) if side == "buy" else (fill.resting_order_id, taker.id)
-        assert counterparties == expected
-    assert len({trade.id for trade in result.trades}) == 3
-    assert sum(t.quantity for t in result.trades) == result.filled_quantity == taker.quantity
-    assert engine.snapshot(1).last_trade_price == next_price
-
-    # The partially consumed order retains priority on the next submission.
-    engine.submit(Order("later", resting_side, "limit", 2, 3, "maker", next_price))
-    following = engine.submit(Order("again", side, "market", 3, 4, "noise"))
-    assert following.trace.fills == (Fill("worse", next_price, 3, 1),)
-    assert following.trades[0].id not in {trade.id for trade in result.trades}
+    opposite = "SELL" if side == "BUY" else "BUY"
+    limit(engine, opposite, 100, 2)
+    limit(engine, opposite, outside, 5)
+    result = engine.submit(NewOrder("user", side, "LIMIT", 6, 100, 3))
+    assert result.order.status == "PARTIALLY_FILLED"
+    assert (result.order.filled_qty, result.order.resting_qty, result.order.cancelled_qty) == (2, 4, 0)
+    snap = engine.snapshot()
+    assert (snap.bids if side == "BUY" else snap.asks) == [BookLevel(100, 4, 1)]
+    assert (snap.asks if side == "BUY" else snap.bids) == [BookLevel(outside, 5, 1)]
+    assert_accounting(engine, result)
 
 
-@pytest.mark.parametrize(("side", "outside"), [("buy", 101), ("sell", 99)])
-def test_limit_remainder_rests_at_its_own_price_and_respects_limit(side, outside):
+@pytest.mark.parametrize("side", ["BUY", "SELL"])
+def test_market_remainders_are_cancelled_and_never_rest(side):
     engine = Engine()
-    buying = side == "buy"
-    opposite = "sell" if buying else "buy"
-    engine.submit(Order("near", opposite, "limit", 2, 1, "maker", 100))
-    engine.submit(Order("far", opposite, "limit", 5, 2, "maker", outside))
-    result = engine.submit(Order("partial", side, "limit", 6, 3, "user", 100))
-    assert result.status == "PARTIALLY_FILLED"
-    assert result.filled_quantity == 2
-    snapshot = engine.snapshot(5)
-    assert (snapshot.bids if buying else snapshot.asks) == (PriceLevel(100, 4),)
-    assert (snapshot.asks if buying else snapshot.bids) == (PriceLevel(outside, 5),)
-    assert engine.cancel("partial")
+    opposite = "SELL" if side == "BUY" else "BUY"
+    limit(engine, opposite, 99, 2)
+    partial = market(engine, side, 8)
+    assert partial.order.status == "PARTIALLY_FILLED" and partial.rejected is None
+    assert (partial.order.filled_qty, partial.order.cancelled_qty, partial.order.resting_qty) == (2, 6, 0)
+    assert engine.cancel(partial.order.id).rejected == "ALREADY_FINAL"
+    assert_accounting(engine, partial)
+
+    empty = market(engine, side, 1)
+    assert empty.order.status == "CANCELLED" and empty.rejected == "NO_LIQUIDITY"
+    assert empty.order.cancelled_qty == 1 and empty.order.resting_qty == 0
+    assert empty.trades == [] and empty.trace.fills == []
+    assert empty.trace.avg_price is None and empty.trace.levels_consumed == 0
+    assert empty.trace.mid_before is None
+    assert engine.snapshot() == Snapshot(5, [], [], None, None, None, 99, None)
+    assert_accounting(engine, empty)
 
 
-@pytest.mark.parametrize("side", ["buy", "sell"])
-def test_market_remainder_never_rests_and_empty_market_preserves_last_trade(side):
-    engine = Engine()
-    opposite = "sell" if side == "buy" else "buy"
-    engine.submit(Order("maker", opposite, "limit", 2, 0, "maker", 99))
-    partial = engine.submit(Order("partial", side, "market", 8, 1, "user"))
-    assert partial.status == "PARTIALLY_FILLED"
-    assert partial.trace.fills == (Fill("maker", 99, 2, 1),)
-    empty = engine.submit(Order("empty", side, "market", 1, 2, "user"))
-    assert empty.status == "UNFILLED"
-    assert empty.trace == ExecutionTrace(empty.order, ())
-    assert empty.trades == ()
-    assert not engine.cancel("partial")
-    assert not engine.cancel("empty")
-    assert engine.snapshot(10) == Snapshot((), (), 99)
+def test_public_field_names_and_enum_values():
+    expected = {
+        NewOrder: "owner side type quantity price sim_tick",
+        Order: "id seq sim_tick owner side type quantity price filled_qty status cancelled_qty",
+        Trade: "id seq sim_tick price quantity taker_order_id maker_order_id taker_side",
+        TraceFill: "step maker_order_id price quantity level_depth_before level_depth_after",
+        ExecutionTrace: (
+            "taker_order_id side requested_qty filled_qty unfilled_qty best_bid_before "
+            "best_ask_before mid_before fills avg_price levels_consumed"
+        ),
+        SubmitResult: "order trades trace rejected",
+        BookLevel: "price quantity order_count",
+        Snapshot: "sim_tick bids asks best_bid best_ask mid last_trade_price spread",
+        CancelResult: "order cancelled_qty rejected",
+    }
+    for model, names in expected.items():
+        assert [f.name for f in fields(model)] == names.split()
+    assert set(Side) == {"BUY", "SELL"}
+    assert set(OrderType) == {"LIMIT", "MARKET"}
+    assert set(OrderStatus) == {"OPEN", "PARTIALLY_FILLED", "FILLED", "CANCELLED", "REJECTED"}
+    assert set(RejectReason) == {
+        "INVALID_QUANTITY", "INVALID_PRICE", "NO_LIQUIDITY", "UNKNOWN_ORDER", "ALREADY_FINAL",
+    }
