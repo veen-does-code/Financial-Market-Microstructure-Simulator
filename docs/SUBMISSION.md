@@ -37,11 +37,11 @@ Liquidity drought, news shock and flash crash change the market through simulati
 
 ## Sponsor evidence and verification
 
-Featherless AI can simplify the settled text using Qwen/Qwen2.5-7B-Instruct. The application accepts only specified sentence substitutions with their original measurements. It retains the deterministic text on timeout, unsupported claims or changed numbers. Mocked responses passed validation and rendered separately. The live attempt returned no accepted paraphrase.
+Featherless AI can simplify the settled text using Qwen/Qwen2.5-7B-Instruct. The application accepts only specified sentence substitutions with their original measurements. It retains the deterministic text on timeout, unsupported claims or changed numbers. A live response passed the unchanged validator and appeared beside the original in the React panel. For the seed-42 buy, it described ₹0.07 as the cost of crossing the spread and ₹0.012 as the additional cost from book depth. The provider also returned a rate limit, a timeout and an unchanged paragraph during diagnostics. The demo works without narration.
 
 No ArgosX score or Graphify indexing result has been verified. Voice entry remains outside the demonstrated feature set.
 
-[QA](QA.md) records 126 passing backend tests, two frontend reducer tests and a successful production build. React DOM checks exercised live orders, socket updates, canvas changes, scenario controls and reconnect. Manual browser presentation and recording remain outstanding.
+[QA](QA.md) records 129 passing backend tests, two frontend reducer tests and a successful production build. React DOM checks exercised live orders, socket updates, canvas changes, scenario controls and reconnect. Two automated seed-42 rehearsals passed using the built frontend, a DOM harness and the live API. Manual browser presentation and recording remain outstanding.
 
 ## Limits and next steps
 

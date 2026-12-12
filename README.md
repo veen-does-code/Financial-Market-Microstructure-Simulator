@@ -115,6 +115,6 @@ Tests live in backend/tests and frontend/tests. Project notes are in docs/ and b
 
 ## Sponsor status
 
-- **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. Mocked delivery passed. The live attempt produced no accepted narration.
+- **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. A live response passed validation and appeared beside the original in the React panel. Rate limits, timeouts and unchanged wording still fall back to the original.
 - **Graphify** reported no enabled repository. Naveen should install or configure the Graphify GitHub App for this repository under veen-does-code, grant access only to this simulator and enable it in the intended Graphify workspace. Confirm indexing before claiming code graph usage.
 - **ArgosX** has no verified report or score yet. Gnani voice entry is deferred. Orders use the manual ticket.
