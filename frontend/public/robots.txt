@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Sitemap: https://financial-market-microstructure-simulator.onrender.com/sitemap.xml
