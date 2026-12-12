@@ -1,14 +1,37 @@
 # What did the next 100 units cost?
 
-Use a private simulation session with no other clients submitting orders. Run the backend from backend/ with the virtual environment active and the frontend from frontend/ in another terminal. These commands avoid a possible port 8000 collision.
+Use a private simulation session with no other clients submitting orders. Run the backend from backend/ with the virtual environment active and the frontend from frontend/ in another terminal. Follow the [platform setup](../README.md#run-locally) first. Stop existing servers before using these alternate ports.
+
+### Windows PowerShell
+
+Backend terminal in backend/
+
+```powershell
+$env:SIMULATION_SEED = "42"
+$env:BACKEND_MODE = "simulation"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --workers 1 --port 18765
+```
+
+Frontend terminal in frontend/
+
+```powershell
+$env:VITE_DATA_MODE = "backend"
+$env:VITE_API_URL = "http://127.0.0.1:18765"
+$env:VITE_WS_URL = "ws://127.0.0.1:18765/ws/market"
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+### macOS and Linux
 
 ```sh
-SIMULATION_SEED=42 BACKEND_MODE=simulation uvicorn app.main:app --workers 1 --port 18765
+SIMULATION_SEED=42 BACKEND_MODE=simulation python -m uvicorn app.main:app --workers 1 --port 18765
 ```
 
 ```sh
 VITE_DATA_MODE=backend VITE_API_URL=http://127.0.0.1:18765 VITE_WS_URL=ws://127.0.0.1:18765/ws/market npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
+
+### Both platforms
 
 Open http://127.0.0.1:5173. Confirm Live connection. To enable optional narration on a trusted local machine add --env-file .env to the backend command. Keep the terminal and environment file off screen.
 
