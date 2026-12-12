@@ -82,3 +82,31 @@ def test_delivery_after_settlement_only(monkeypatch, reset):
             assert latest.fill_explanation.narrated.startswith("Your buy order")
 
     asyncio.run(run())
+
+
+def test_live_echo_regression_and_approved_phrase_swaps(monkeypatch):
+    from app.analytics.narration import VALUE
+
+    text = (
+        "BUY order filled 100 of 100 units. Fills: 60 at ₹100.07, then 40 at ₹100.10. "
+        "Average fill price: ₹100.082. Reference price: ₹100.00. Slippage: ₹0.082 "
+        "(8.20 bps). Spread cost: ₹0.07. Depth cost: ₹0.012. Five-tick impact: ₹0.02."
+    )
+    numbers = {str(i): value for i, value in enumerate(VALUE.findall(text))}
+    approved = text.replace("BUY order filled", "Your buy order filled")
+    swapped = approved.replace("Spread cost: ₹0.07. Depth cost: ₹0.012.",
+                               "Spread cost: ₹0.012. Depth cost: ₹0.07.")
+    monkeypatch.setenv("FEATHERLESS_API_KEY", "mock")
+
+    async def post(self, url, **kwargs):
+        system, user = kwargs["json"]["messages"]
+        assert "MUST use the approved replacement for the first sentence" in system["content"]
+        assert text in user["content"]
+        assert "Your buy order filled 100 of 100 units." in user["content"]
+        return httpx.Response(200, request=httpx.Request("POST", url),
+                              json={"choices": [{"message": {"content": candidate}}]})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    for candidate in (text, swapped, approved.replace("buy", "sell"), approved):
+        result = asyncio.run(narrate(text, numbers))
+        assert result == (approved if candidate == approved else None)
