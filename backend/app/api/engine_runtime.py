@@ -4,13 +4,16 @@ The engine owns every fill and book mutation. This adapter only validates the
 transport boundary, converts integer ticks and publishes its results.
 """
 
-from dataclasses import asdict
+import asyncio
+import os
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
 from app.analytics.fill_explanation import FillExplanation, describe_fill
 from app.analytics.metrics import order_metrics
+from app.analytics.narration import narrate
 from app.engine import ExecutionTrace, Engine, NewOrder, SubmitResult, TICK_SIZE
 from app.engine.order import Order as EngineOrder
 from app.models.schemas import (
@@ -49,6 +52,7 @@ class EngineRuntime:
         self._user_orders: dict[str, OrderRequest] = {}
         self._fills: dict[str, list[Fill]] = {}
         self._details: dict[str, FillExplanation] = {}
+        self._narrations: set[asyncio.Task] = set()
         self._pending: dict[str, ExecutionTrace] = {}
         if seed_book:
             self._seed_book()
@@ -123,7 +127,35 @@ class EngineRuntime:
         return view
 
     def _publish_explanation(self, order_id: str) -> None:
-        self.broadcaster.publish("fill_explanation", self.run_id, asdict(self._details[order_id]))
+        detail = self._details[order_id]
+        self.broadcaster.publish("fill_explanation", self.run_id, asdict(detail))
+        # One optional call after settlement. Don't queue work under load or
+        # spend a request on a pending measurement that will soon be replaced.
+        if (detail.impact_status == "pending" or not detail.order_metrics["filled_qty"]
+                or not os.getenv("FEATHERLESS_API_KEY") or len(self._narrations) >= 3):
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return  # Synchronous engine use has no background transport.
+        task = loop.create_task(self._narrate(self.run_id, detail))
+        self._narrations.add(task)
+        task.add_done_callback(self._narrations.discard)
+
+    async def _narrate(self, run_id: str, detail: FillExplanation) -> None:
+        text = await narrate(detail.text, detail.numbers)
+        if not text or self.run_id != run_id or self._details.get(detail.order_id) is not detail:
+            return
+        updated = replace(detail, narrated=text)
+        self._details[detail.order_id] = updated
+        self.broadcaster.publish("fill_explanation", run_id, asdict(updated))
+
+    def _clear_explanations(self) -> None:
+        for task in self._narrations:
+            task.cancel()
+        self._narrations.clear()
+        self._details.clear()
+        self._pending.clear()
 
     def _publish_result(self, result: SubmitResult, request: OrderRequest | None) -> OrderView | None:
         if request is not None:
@@ -203,8 +235,7 @@ class EngineRuntime:
         self._tick_fraction = 0.0
         self._user_orders.clear()
         self._fills.clear()
-        self._details.clear()
-        self._pending.clear()
+        self._clear_explanations()
         self._seed_book()
         self._dirty = False
         self.broadcaster.publish("book_snapshot", self.run_id, self.market().model_dump(mode="json"))

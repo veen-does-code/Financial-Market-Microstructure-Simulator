@@ -64,8 +64,7 @@ class SimulationRuntime(EngineRuntime):
         self._tick_fraction = 0.0
         self._user_orders.clear()
         self._fills.clear()
-        self._details.clear()
-        self._pending.clear()
+        self._clear_explanations()
         self.simulation_loop.reset()
         self._dirty = False
         self.broadcaster.publish("book_snapshot", self.run_id, self.market().model_dump(mode="json"))
