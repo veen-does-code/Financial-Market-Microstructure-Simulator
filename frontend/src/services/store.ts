@@ -8,13 +8,21 @@ export type State = {
   selected?: string;
 };
 export const initial: State = { run: "", latest: {}, trades: [], orders: [] };
-type Action = MarketEvent | { event: "select"; id: string }
+type Action = MarketEvent
+  | {event: "simulation"; run_id: string; payload: {status: string; speed: number}} | { event: "select"; id: string }
   | { event: "submitted" | "refresh"; run_id: string; payload: ExplainedOrder };
 
 export function reduce(state: State, e: Action): State {
   if (e.event === "select") return { ...state, selected: e.id };
   if (state.run && state.run !== e.run_id && e.event !== "book_snapshot") return state;
   const s = e.run_id === state.run ? state : { ...initial, run: e.run_id };
+  if (e.event === "simulation") {
+    const book = s.latest.book_snapshot;
+    if (!book) return s;
+    return { ...s, latest: { ...s.latest, book_snapshot: {
+      ...book, simulation_status: e.payload.status, speed: e.payload.speed,
+    } } };
+  }
   if (e.event === "submitted" || e.event === "refresh") {
     const id = e.payload.order_id;
     const current = s.orders.find(o => o.order_id === id);

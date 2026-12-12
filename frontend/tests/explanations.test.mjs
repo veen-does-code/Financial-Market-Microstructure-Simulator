@@ -26,3 +26,15 @@ test("updates follow the order, preserve selection and stop at reset", () => {
   assert.equal(send(state, "fill_explanation", detail), state);
   assert.equal(send(state, "submitted", { order_id: "one" }), state);
 });
+
+test("confirmed controls preserve the book and reset clears the scenario", () => {
+  const book = { asks: [], bids: [], simulation_status: "PAUSED", speed: 1 };
+  let state = send(initial, "book_snapshot", book);
+  state = send(state, "simulation", { status: "RUNNING", speed: 2 });
+  assert.deepEqual(state.latest.book_snapshot, { ...book, simulation_status: "RUNNING", speed: 2 });
+  state = send(state, "scenario_update", { scenario: "FLASH_CRASH", status: "STARTED" });
+  assert.equal(state.latest.scenario_update.status, "STARTED");
+  state = send(state, "book_snapshot", book, "B");
+  assert.equal(state.latest.scenario_update, undefined);
+  assert.equal(state.latest.book_snapshot.speed, 1);
+});
