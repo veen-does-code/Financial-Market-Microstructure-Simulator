@@ -85,7 +85,7 @@ def test_one_engine_one_loop_and_reconnect_gets_current_snapshot(monkeypatch, tm
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / "index.html").write_text("<html>Live simulator</html>", encoding="utf-8")
-    monkeypatch.setattr(main, "FRONTEND_DIST", dist)
+    monkeypatch.setenv("FRONTEND_DIST", str(dist))
     started = []
 
     async def controlled_loop(runtime):

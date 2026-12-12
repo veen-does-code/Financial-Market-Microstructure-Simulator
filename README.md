@@ -101,34 +101,6 @@ In PowerShell use `npm.cmd run build`. The build includes TypeScript checking.
 
 A fresh macOS checkout was tested with Python 3.14 and Node 24. Windows still needs a native run. Each Windows teammate should verify installation, the health response, Live connection, a 100-unit market buy while paused, impact after Start, reset, both test commands and the build. Record Python and Node versions and any failing step without sharing secrets. See [QA results](docs/QA.md) for coverage and remaining checks.
 
-## Deploy on Railway
-
-The root [Dockerfile](Dockerfile) builds the React dashboard and serves it from
-the same FastAPI process as `/api/v1` and `/ws/market`. The browser therefore
-uses the public origin for HTTP and WSS. The container binds Railway's `PORT`
-with **one Uvicorn worker**; keep the service at one replica because the engine
-and simulation state live in memory.
-
-1. In Railway, create a service from this GitHub repository with the repository
-   root as its source. Railway detects the root Dockerfile. Select
-   `pranav/realtime-deploy` for a preview, then change to `main` after its PR
-   is merged.
-2. Set `BACKEND_MODE=simulation` and `SIMULATION_SEED=42` as service variables.
-   `FEATHERLESS_API_KEY` is optional and must be entered as a private service
-   variable if narration is required. No frontend URL variables are needed.
-3. Add `/health` as the health check path. Under **Settings → Networking →
-   Public Networking**, generate a Railway domain.
-4. Verify `https://<domain>/health` returns `{"status":"ok"}`, the root URL
-   loads the dashboard, and its connection status becomes **Live**. Start the
-   simulation and confirm book, trade, scenario, and order events arrive.
-
-The public demo is one shared session: any visitor can submit orders or reset
-the market. A new process starts a fresh in-memory session. Railway's
-[Dockerfile](https://docs.railway.com/builds/dockerfiles),
-[service](https://docs.railway.com/services), and
-[public networking](https://docs.railway.com/networking/public-networking)
-guides cover the dashboard steps.
-
 ## Team and project layout
 
 | Role | Responsibilities |

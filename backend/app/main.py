@@ -6,7 +6,6 @@ Run one uvicorn worker: the market state is process-local.
 import asyncio
 import os
 from contextlib import asynccontextmanager, suppress
-from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,14 +18,10 @@ from app.api.simulation_runtime import SimulationRuntime
 from app.realtime.broadcaster import Broadcaster
 
 
-MARKET_LOOP_INTERVAL_SECONDS = 0.2  # 5 book/metrics updates per second while running.
-FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-
-
 async def _market_loop(runtime: StubRuntime | EngineRuntime | SimulationRuntime) -> None:
     """Advance the market and send capped snapshots on one event loop."""
     while True:
-        await asyncio.sleep(MARKET_LOOP_INTERVAL_SECONDS)
+        await asyncio.sleep(0.2)
         runtime.tick()
 
 
@@ -88,10 +83,11 @@ def create_app(mode: str | None = None) -> FastAPI:
         finally:
             broadcaster.unregister(client)
 
-    # The deployment image contains the built frontend. Mount it last so API,
-    # health, and WebSocket routes keep their own handlers and share one origin.
-    if FRONTEND_DIST.is_dir():
-        api.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
+    # One-service deploy: serve the built dashboard from the same origin (no CORS, no
+    # second host). Registered last so the API and WebSocket routes win.
+    dist = os.getenv("FRONTEND_DIST")
+    if dist and os.path.isdir(dist):
+        api.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
 
     return api
 
