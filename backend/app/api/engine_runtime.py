@@ -4,11 +4,14 @@ The engine owns every fill and book mutation. This adapter only validates the
 transport boundary, converts integer ticks and publishes its results.
 """
 
+from dataclasses import asdict
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
-from app.engine import Engine, NewOrder, SubmitResult, TICK_SIZE
+from app.analytics.fill_explanation import FillExplanation, describe_fill
+from app.analytics.metrics import order_metrics
+from app.engine import ExecutionTrace, Engine, NewOrder, SubmitResult, TICK_SIZE
 from app.engine.order import Order as EngineOrder
 from app.models.schemas import (
     Fill,
@@ -45,6 +48,8 @@ class EngineRuntime:
         self._dirty = True
         self._user_orders: dict[str, OrderRequest] = {}
         self._fills: dict[str, list[Fill]] = {}
+        self._details: dict[str, FillExplanation] = {}
+        self._pending: dict[str, ExecutionTrace] = {}
         if seed_book:
             self._seed_book()
 
@@ -86,7 +91,10 @@ class EngineRuntime:
 
     def _order_view(self, order: EngineOrder) -> OrderView:
         request = self._user_orders[order.id]
+        detail = self._details.get(order.id)
         return OrderView(
+            explanation=detail.text if detail else None,
+            fill_explanation=detail,
             order_id=order.id,
             run_id=self.run_id,
             symbol=request.symbol,
@@ -102,13 +110,20 @@ class EngineRuntime:
 
     def submit(self, request: OrderRequest) -> OrderView:
         price = int(request.limit_price / TICK_SIZE) if request.limit_price is not None else None
+        last = self.engine.snapshot(1).last_trade_price
         result = self.engine.submit(NewOrder(
             owner="user", side=request.side, type=request.type,
             quantity=request.quantity, price=price, sim_tick=self.tick_no,
         ))
+        self._details[result.order.id] = describe_fill(
+            result.trace, order_metrics(result.trace, last), pending=False
+        )
         view = self._publish_result(result, request)
         assert view is not None
         return view
+
+    def _publish_explanation(self, order_id: str) -> None:
+        self.broadcaster.publish("fill_explanation", self.run_id, asdict(self._details[order_id]))
 
     def _publish_result(self, result: SubmitResult, request: OrderRequest | None) -> OrderView | None:
         if request is not None:
@@ -147,6 +162,7 @@ class EngineRuntime:
         view = self._order_view(result.order) if request is not None else None
         if view is not None:
             self.broadcaster.publish("order_update", self.run_id, view.model_dump(mode="json"))
+            self._publish_explanation(view.order_id)
         self._dirty = True
         return view
 
@@ -187,6 +203,8 @@ class EngineRuntime:
         self._tick_fraction = 0.0
         self._user_orders.clear()
         self._fills.clear()
+        self._details.clear()
+        self._pending.clear()
         self._seed_book()
         self._dirty = False
         self.broadcaster.publish("book_snapshot", self.run_id, self.market().model_dump(mode="json"))

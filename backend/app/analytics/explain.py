@@ -41,6 +41,15 @@ class Explanation:
     numbers: dict[str, str]
 
 
+def _decimal_text(value: Decimal, places: int) -> str:
+    """Keep at least two decimals, suppress float noise and never hide a nonzero cost."""
+    if not value:
+        return "0.00"
+    places = max(places, -value.adjusted())
+    whole, fraction = f"{value:.{places}f}".split(".")
+    return whole + "." + fraction.rstrip("0").ljust(2, "0")
+
+
 def explain(trace: ExecutionTrace, om: OrderMetrics) -> Explanation:
     """Record each display value under its field name or zero-based fill path."""
     numbers: dict[str, str] = {}
@@ -49,10 +58,17 @@ def explain(trace: ExecutionTrace, om: OrderMetrics) -> Explanation:
         numbers[key] = value
         return value
 
+    # Use the same precision across the split. M2 spread is in half ticks,
+    # so rounding at eight decimal places preserves the additive breakdown.
+    places = 8
+    for cost in (om.slippage_ticks, om.spread_cost_ticks, om.depth_cost_ticks):
+        if cost:
+            places = max(places, -(Decimal(str(cost)) * TICK_SIZE).adjusted())
+
     def price(key: str, ticks: float | None) -> str:
         if ticks is None:
             return "unavailable"
-        return display(key, f"₹{Decimal(str(ticks)) * TICK_SIZE:.2f}")
+        return display(key, "₹" + _decimal_text(Decimal(str(ticks)) * TICK_SIZE, places))
 
     parts = [
         f"{trace.side} order filled {display('filled_qty', str(trace.filled_qty))} "
@@ -73,7 +89,7 @@ def explain(trace: ExecutionTrace, om: OrderMetrics) -> Explanation:
     parts.append(f"Reference price: {price('reference_price', om.reference_price)}.")
     slip = price("slippage_ticks", om.slippage_ticks)
     if om.slippage_bps is not None:
-        bps = display("slippage_bps", f"{om.slippage_bps:.2f} bps")
+        bps = display("slippage_bps", _decimal_text(Decimal(str(om.slippage_bps)), 2) + " bps")
         slip += f" ({bps})"
     parts.append(f"Slippage: {slip}.")
     parts.append(f"Spread cost: {price('spread_cost_ticks', om.spread_cost_ticks)}.")

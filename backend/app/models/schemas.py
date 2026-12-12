@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
+from app.analytics.fill_explanation import FillExplanation
 from app.engine import TICK_SIZE
 
 
@@ -96,6 +97,7 @@ class OrderView(BaseModel):
     status: OrderStatus
     fills: list[Fill] = Field(default_factory=list)
     explanation: str | None = None
+    fill_explanation: FillExplanation | None = None
 
     @field_serializer("limit_price", when_used="json")
     def serialize_price(self, value: Decimal | None) -> str | None:

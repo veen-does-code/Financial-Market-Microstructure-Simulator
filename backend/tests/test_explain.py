@@ -91,3 +91,37 @@ def test_sell_keeps_trace_order_and_uses_supplied_metrics():
     assert "Fills: 2 at ₹99.98, then 2 at ₹99.96." in result.text
     assert "Reference price: ₹99.99. Slippage: ₹0.02 (2.00 bps)." in result.text
     assert "Spread cost: ₹0.01." in result.text
+
+
+def test_fractional_costs_preserve_the_displayed_breakdown():
+    from decimal import Decimal
+
+    for depth, expected in [(0.0, "₹0.00"), (-0.0, "₹0.00"), (0.25, "₹0.0025"),
+                            (-0.25, "₹-0.0025"), (1 / 3, "₹0.00333333"),
+                            (0.0000001, "₹0.000000001")]:
+        om = Metrics(avg_fill_price=10000.5 + depth, slippage_ticks=0.5 + depth,
+                     spread_cost_ticks=0.5, depth_cost_ticks=depth)
+        result = explain(TRACE, om)
+        values = result.numbers
+        assert values["depth_cost_ticks"] == expected
+        assert f"Depth cost: {expected}." in result.text
+        assert values["fills[0].price"] == "₹100.02"
+        assert all(value in result.text for value in values.values())
+        slip, spread, extra = (Decimal(values[key][1:]) for key in
+                               ("slippage_ticks", "spread_cost_ticks", "depth_cost_ticks"))
+        assert slip == spread + extra
+
+
+def test_unmeasurable_impact_after_window_is_no_longer_pending():
+    from app.analytics.fill_explanation import describe_fill
+    from app.analytics.metrics import order_metrics, update_impact
+
+    metrics = order_metrics(TRACE)
+    initial = describe_fill(TRACE, metrics, pending=True)
+    settled = describe_fill(TRACE, update_impact(metrics, None), pending=False)
+    assert initial.impact_status == "pending"
+    assert "Five-tick impact: pending." in initial.text
+    assert settled.impact_status == "unavailable"
+    assert "Five-tick impact: unavailable." in settled.text
+    assert settled.order_metrics["impact_ticks_5"] is None
+    assert "impact_ticks_5" not in settled.numbers
