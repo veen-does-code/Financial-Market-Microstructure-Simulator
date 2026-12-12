@@ -1,6 +1,6 @@
 # M3 API contract draft (Pranav)
 
-This draft describes the working stub on `m3/ws-broadcaster`. Review its field
+This draft describes the working stub on `pranav/ws-broadcaster`. Review its field
 names with M1, M2, M4 and M5 before merging or replacing the stub with live
 components. The fixture file is `backend/fixtures/ws_events.json`.
 
