@@ -1,17 +1,13 @@
-"""Synchronous engine interface with deterministic fixtures for issue #1."""
+"""Deterministic price-time matching for one synchronous simulation."""
 
 from dataclasses import dataclass
+from itertools import count
 from typing import Literal
 
-from .order import Order
+from .order import Order, Side
+from .order_book import OrderBook, PriceLevel
 from .trace import ExecutionTrace, Fill
 from .trade import Trade
-
-
-@dataclass(frozen=True, slots=True)
-class PriceLevel:
-    price: int
-    quantity: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,33 +38,62 @@ class SubmitResult:
 
 
 class Engine:
-    """Create one instance per simulation. This stub uses a fixed two-sided book."""
+    """One empty book per instance. Call order breaks ties at the same price."""
+
+    def __init__(self) -> None:
+        self._book = OrderBook()
+        self._seen_ids: set[str] = set()
+        self._trade_numbers = count(1)
+        self._last_trade_price: int | None = None
 
     def submit(self, order: Order) -> SubmitResult:
-        buying = order.side == "buy"
-        price = 101 if buying else 99
-        if order.price is not None and (
-            (buying and order.price < price) or (not buying and order.price > price)
-        ):
-            return SubmitResult(order, (), ExecutionTrace(order, ()))
+        if order.id in self._seen_ids:
+            raise ValueError(f"duplicate order id: {order.id}")
+        self._seen_ids.add(order.id)
 
-        resting_id = "stub-ask" if buying else "stub-bid"
-        quantity = min(order.quantity, 2)
-        trade = Trade(
-            id="stub-trade", price=price, quantity=quantity,
-            buy_order_id=order.id if buying else resting_id,
-            sell_order_id=resting_id if buying else order.id,
-            timestamp=order.timestamp,
-        )
-        fill = Fill(resting_id, price, quantity, 1)
-        return SubmitResult(order, (trade,), ExecutionTrace(order, (fill,)))
+        buying = order.side == "buy"
+        opposite: Side = "sell" if buying else "buy"
+        remaining = order.quantity
+        trades: list[Trade] = []
+        fills: list[Fill] = []
+        while remaining:
+            maker = self._book.best(opposite)
+            if maker is None:
+                break
+            if order.price is not None and (
+                (buying and maker.price > order.price) or
+                (not buying and maker.price < order.price)
+            ):
+                break
+
+            quantity = min(remaining, maker.remaining)
+            self._book.reduce(maker, quantity)
+            remaining -= quantity
+            trades.append(Trade(
+                id=f"trade-{next(self._trade_numbers)}",
+                price=maker.price,
+                quantity=quantity,
+                buy_order_id=order.id if buying else maker.id,
+                sell_order_id=maker.id if buying else order.id,
+                timestamp=order.timestamp,
+            ))
+            fills.append(Fill(maker.id, maker.price, quantity, len(fills) + 1))
+            self._last_trade_price = maker.price
+
+        if remaining and order.type == "limit":
+            self._book.rest(order, remaining)
+        return SubmitResult(order, tuple(trades), ExecutionTrace(order, tuple(fills)))
 
     def cancel(self, order_id: str) -> bool:
-        """Return True for a cancellable order."""
-        return order_id in ("stub-bid", "stub-ask")
+        """Cancel the open remainder. Return False for unknown or closed orders."""
+        return self._book.cancel(order_id)
 
     def snapshot(self, depth: int) -> Snapshot:
-        """Return at most depth aggregated levels per side; zero requests prices only."""
+        """Return up to depth live levels per side and the last execution price."""
         if type(depth) is not int or depth < 0:
             raise ValueError("depth must be a nonnegative integer")
-        return Snapshot((PriceLevel(99, 2),)[:depth], (PriceLevel(101, 2),)[:depth], 100)
+        return Snapshot(
+            self._book.levels("buy", depth),
+            self._book.levels("sell", depth),
+            self._last_trade_price,
+        )
