@@ -49,8 +49,13 @@ class OrderMetrics:
     impact_ticks_5: float | None = None
 
 
+def _exact_mid(bid: int | None, ask: int | None, fallback: float | None) -> float | None:
+    """Engines may floor the mid to a whole tick; recompute it so half-ticks are kept."""
+    return (bid + ask) / 2 if bid is not None and ask is not None else fallback
+
+
 def market_metrics(snapshot: Snapshot, recent_trades: list[Trade]) -> MarketMetrics:
-    mid = snapshot.mid
+    mid = _exact_mid(snapshot.best_bid, snapshot.best_ask, snapshot.mid)
     spread = snapshot.spread
     bid_d = sum(l.quantity for l in snapshot.bids[:5])
     ask_d = sum(l.quantity for l in snapshot.asks[:5])
@@ -67,7 +72,8 @@ def market_metrics(snapshot: Snapshot, recent_trades: list[Trade]) -> MarketMetr
 
 
 def order_metrics(trace: ExecutionTrace, last_trade_price: int | None = None) -> OrderMetrics:
-    ref = trace.mid_before if trace.mid_before is not None else (
+    mid_before = _exact_mid(trace.best_bid_before, trace.best_ask_before, trace.mid_before)
+    ref = mid_before if mid_before is not None else (
         float(last_trade_price) if last_trade_price is not None else None)
     avg = trace.avg_price if trace.filled_qty else None
     slip = spread_cost = depth_cost = slip_bps = None
@@ -75,10 +81,10 @@ def order_metrics(trace: ExecutionTrace, last_trade_price: int | None = None) ->
         buy = trace.side == BUY
         slip = (avg - ref) if buy else (ref - avg)
         slip_bps = slip / ref * 10000 if ref else None
-        if trace.mid_before is not None:
+        if mid_before is not None:
             edge = trace.best_ask_before if buy else trace.best_bid_before
             if edge is not None:
-                spread_cost = (edge - trace.mid_before) if buy else (trace.mid_before - edge)
+                spread_cost = (edge - mid_before) if buy else (mid_before - edge)
                 depth_cost = slip - spread_cost
     return OrderMetrics(
         taker_order_id=trace.taker_order_id, side=trace.side,

@@ -17,11 +17,11 @@ from app.analytics.metrics import market_metrics  # noqa: E402
 from app.simulation.clock import Simulation  # noqa: E402
 from app.simulation.config import SimConfig  # noqa: E402
 from app.simulation.engine_types import USING_REAL_ENGINE  # noqa: E402
-from app.simulation.sandbox_engine import SandboxEngine  # noqa: E402
+from app.simulation.engine_factory import make_engine  # noqa: E402
 
 
 def run(seed: int, ticks: int, every: int = 0) -> dict:
-    sim = Simulation(SandboxEngine(), SimConfig(seed=seed))
+    sim = Simulation(make_engine(), SimConfig(seed=seed))
     spreads, mids, one_sided, n_trades = [], [], 0, 0
     for r in sim.run(ticks):
         snap = sim.engine.snapshot(5)
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     ap.add_argument("--seeds", type=int, default=0, help="sweep this many seeds")
     ap.add_argument("--every", type=int, default=300)
     a = ap.parse_args()
-    print("real engine" if USING_REAL_ENGINE else "sandbox engine (contract v2 stand-in)")
+    print("real engine" if USING_REAL_ENGINE else "sandbox engine (contract v2 stand-in; real engine not found)")
     if a.seeds:
         for s in range(a.seeds):
             r = run(s, a.ticks)

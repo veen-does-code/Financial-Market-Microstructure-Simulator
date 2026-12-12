@@ -1,11 +1,11 @@
 """Metrics tests (owner: M2). Numbers are hand-calculated."""
 from app.analytics.metrics import market_metrics, order_metrics, update_impact
 from app.simulation.engine_types import BUY, SELL, LIMIT, MARKET, NewOrder
-from app.simulation.sandbox_engine import SandboxEngine
+from app.simulation.engine_factory import make_engine
 
 
 def build():
-    e = SandboxEngine()
+    e = make_engine()
     for p, q in [(10025, 40), (10050, 35), (10120, 25)]:
         e.submit(NewOrder("m", SELL, LIMIT, q, p, 1))
     for p, q in [(9975, 50), (9950, 50)]:
@@ -36,13 +36,13 @@ def test_sell_slippage_sign():
 
 
 def test_unfilled_order_has_no_slippage():
-    r = SandboxEngine().submit(NewOrder("u", BUY, MARKET, 5, None, 1))
+    r = make_engine().submit(NewOrder("u", BUY, MARKET, 5, None, 1))
     m = order_metrics(r.trace)
     assert m.slippage_ticks is None and m.avg_fill_price is None
 
 
 def test_reference_falls_back_to_last_trade():
-    e = SandboxEngine()
+    e = make_engine()
     e.submit(NewOrder("a", SELL, LIMIT, 5, 10000, 1))
     e.submit(NewOrder("b", BUY, MARKET, 5, None, 1))        # last trade = 10000, book empty
     e.submit(NewOrder("a", SELL, LIMIT, 5, 10010, 2))
@@ -68,7 +68,7 @@ def test_market_metrics():
 
 
 def test_vwap_window_uses_recent_trades_only():
-    e = SandboxEngine()
+    e = make_engine()
     e.submit(NewOrder("a", SELL, LIMIT, 10, 10000, 1))
     t1 = e.submit(NewOrder("b", BUY, MARKET, 10, None, 1)).trades
     e.submit(NewOrder("a", SELL, LIMIT, 10, 10100, 100))
@@ -76,3 +76,13 @@ def test_vwap_window_uses_recent_trades_only():
     e.submit(NewOrder("a", SELL, LIMIT, 1, 10200, 100))
     mm = market_metrics(e.snapshot(5), t1 + t2)
     assert mm.vwap_window == 10100 and mm.volume_window == 10
+
+
+def test_half_tick_mid_is_kept():
+    e = make_engine()
+    e.submit(NewOrder("m", BUY, LIMIT, 10, 9999, 1))
+    e.submit(NewOrder("m", SELL, LIMIT, 10, 10002, 1))       # spread 3 ticks, mid 10000.5
+    r = e.submit(NewOrder("u", BUY, MARKET, 5, None, 2))
+    m = order_metrics(r.trace)
+    assert m.reference_price == 10000.5
+    assert m.slippage_ticks == 1.5 and m.spread_cost_ticks == 1.5 and m.depth_cost_ticks == 0

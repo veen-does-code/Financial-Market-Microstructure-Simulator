@@ -4,11 +4,11 @@ from app.simulation.agents import MarketMaker, MarketView, MomentumTrader, Noise
 from app.simulation.clock import Simulation, SEED_OWNER
 from app.simulation.config import SimConfig
 from app.simulation.engine_types import BUY, SELL, MARKET, NewOrder
-from app.simulation.sandbox_engine import SandboxEngine
+from app.simulation.engine_factory import make_engine
 
 
 def trade_log(seed, ticks=400):
-    sim = Simulation(SandboxEngine(), SimConfig(seed=seed))
+    sim = Simulation(make_engine(), SimConfig(seed=seed))
     return [(t.sim_tick, t.price, t.quantity, t.taker_side)
             for r in sim.run(ticks) for t in r.trades]
 
@@ -22,7 +22,7 @@ def test_different_seed_different_market():
 
 
 def test_book_never_empty_after_reset():
-    sim = Simulation(SandboxEngine(), SimConfig())
+    sim = Simulation(make_engine(), SimConfig())
     s = sim.engine.snapshot(5)
     assert s.bids and s.asks and s.spread > 0
     assert all(sim.engine.get_order(o).owner == SEED_OWNER
@@ -30,14 +30,14 @@ def test_book_never_empty_after_reset():
 
 
 def test_reset_restores_identical_start():
-    sim = Simulation(SandboxEngine(), SimConfig(seed=3))
+    sim = Simulation(make_engine(), SimConfig(seed=3))
     first = [t.price for r in sim.run(200) for t in r.trades]
     sim.reset()
     assert [t.price for r in sim.run(200) for t in r.trades] == first
 
 
 def test_agents_only_use_their_own_names():
-    sim = Simulation(SandboxEngine(), SimConfig())
+    sim = Simulation(make_engine(), SimConfig())
     names = {a.name for a in sim.agents}
     for r in sim.run(100):
         for res in r.results:
@@ -49,7 +49,7 @@ def test_maker_stops_quoting_the_risky_side():
     cfg = MakerConfig(max_inventory=100)
     m = MarketMaker("maker-1", __import__("random").Random(1), cfg)
     m.inventory = 100
-    snap = SandboxEngine().snapshot(5)
+    snap = make_engine().snapshot(5)
     acts = m.act(MarketView(1, snap, [], 10000))
     assert acts and all(a.side == SELL for a in acts)
 
@@ -68,7 +68,7 @@ def test_momentum_triggers_on_a_rise():
 
 
 def test_user_order_enters_same_engine_and_moves_book():
-    sim = Simulation(SandboxEngine(), SimConfig())
+    sim = Simulation(make_engine(), SimConfig())
     for _ in sim.run(50):
         pass
     before = sim.engine.snapshot(5).asks[0].price
@@ -78,7 +78,7 @@ def test_user_order_enters_same_engine_and_moves_book():
 
 
 def test_market_stays_healthy_after_a_large_sweep():
-    sim = Simulation(SandboxEngine(), SimConfig(seed=5))
+    sim = Simulation(make_engine(), SimConfig(seed=5))
     list(sim.run(200))
     sim.submit_external(NewOrder("user", SELL, MARKET, 800, None, sim.tick))
     list(sim.run(300))
@@ -89,7 +89,7 @@ def test_market_stays_healthy_after_a_large_sweep():
 def test_stable_across_seeds():
     """Spread bounded, book two-sided, price does not run away, maker inventory limited."""
     for seed in range(8):
-        sim = Simulation(SandboxEngine(), SimConfig(seed=seed))
+        sim = Simulation(make_engine(), SimConfig(seed=seed))
         spreads, mids = [], []
         for _ in sim.run(3000):
             m = market_metrics(sim.engine.snapshot(5), list(sim.recent_trades))

@@ -1,8 +1,8 @@
-"""Checks the SandboxEngine honours the v2 contract invariants (the same checks M1's engine
+"""Contract-v2 checks. Runs on whichever engine make_engine() returns (the same checks apply to M1's engine). Checks the engine honours the v2 contract invariants (the same checks M1's engine
 should pass)."""
 from app.simulation.engine_types import (BUY, SELL, LIMIT, MARKET, NewOrder, OPEN, FILLED,
                                          PARTIALLY_FILLED, CANCELLED, REJECTED)
-from app.simulation.sandbox_engine import SandboxEngine
+from app.simulation.engine_factory import make_engine
 
 
 def lim(side, q, p, owner="x", t=1):
@@ -14,7 +14,7 @@ def mkt(side, q, owner="x", t=1):
 
 
 def book():
-    e = SandboxEngine()
+    e = make_engine()
     for p, q in [(10025, 40), (10050, 35), (10120, 25)]:
         e.submit(lim(SELL, q, p))
     for p, q in [(9975, 50), (9950, 50)]:
@@ -23,7 +23,7 @@ def book():
 
 
 def test_non_crossing_limit_rests():
-    r = SandboxEngine().submit(lim(BUY, 10, 10000))
+    r = make_engine().submit(lim(BUY, 10, 10000))
     assert r.order.status == OPEN and r.trades == [] and r.trace.fills == []
 
 
@@ -37,7 +37,7 @@ def test_market_sweep_trace_reconciles():
 
 
 def test_trades_at_resting_price_and_time_priority():
-    e = SandboxEngine()
+    e = make_engine()
     a = e.submit(lim(SELL, 5, 10000, "a")).order
     b = e.submit(lim(SELL, 5, 10000, "b")).order
     r = e.submit(lim(BUY, 6, 10010))
@@ -46,7 +46,7 @@ def test_trades_at_resting_price_and_time_priority():
 
 
 def test_market_remainder_cancelled_never_rests():
-    e = SandboxEngine()
+    e = make_engine()
     e.submit(lim(SELL, 5, 10000))
     r = e.submit(mkt(BUY, 8))
     assert r.order.status == PARTIALLY_FILLED and r.order.cancelled_qty == 3
@@ -54,12 +54,12 @@ def test_market_remainder_cancelled_never_rests():
 
 
 def test_market_with_no_liquidity():
-    r = SandboxEngine().submit(mkt(BUY, 5))
+    r = make_engine().submit(mkt(BUY, 5))
     assert r.order.status == CANCELLED and r.rejected == "NO_LIQUIDITY"
 
 
 def test_limit_partial_fill_then_rests():
-    e = SandboxEngine()
+    e = make_engine()
     e.submit(lim(SELL, 5, 10000))
     r = e.submit(lim(BUY, 8, 10000))
     assert r.order.status == PARTIALLY_FILLED
@@ -67,7 +67,7 @@ def test_limit_partial_fill_then_rests():
 
 
 def test_cancel_cases():
-    e = SandboxEngine()
+    e = make_engine()
     o = e.submit(lim(BUY, 5, 10000)).order
     assert e.cancel(o.id).cancelled_qty == 5
     assert e.cancel(o.id).rejected == "ALREADY_FINAL"
@@ -76,11 +76,11 @@ def test_cancel_cases():
 
 
 def test_rejects_bad_input_without_raising():
-    e = SandboxEngine()
+    e = make_engine()
     assert e.submit(lim(BUY, 0, 10000)).order.status == REJECTED
     assert e.submit(lim(BUY, 5, 0)).rejected == "INVALID_PRICE"
 
 
 def test_empty_book_snapshot_is_legal():
-    s = SandboxEngine().snapshot(5)
+    s = make_engine().snapshot(5)
     assert s.best_bid is None and s.mid is None and s.spread is None
