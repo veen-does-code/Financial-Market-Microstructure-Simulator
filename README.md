@@ -1,6 +1,6 @@
 # Financial Market Microstructure Simulator
 
-[Open Market Lab](https://financial-market-microstructure-simulator.onrender.com/) · [Explore the sample replay](https://financial-market-microstructure-simulator.onrender.com/?demo=1) · [Rehearse locally](docs/DEMO.md)
+[Open Market Lab](https://financial-market-microstructure-simulator.onrender.com/) · [Explore the sample replay](https://financial-market-microstructure-simulator.onrender.com/?demo=1) · [Rehearse locally](docs/DEMO.md) · [Watch YouTube Demo](https://youtu.be/b3arXSnfgG4) · [View Presentation PDF](https://drive.google.com/file/d/1sjY8ECGdp-qpJz_kXn_0FFLnAZpIfhHh/view?usp=sharing)
 
 The live deployment shares one market across visitors. Use the sample replay for a walkthrough without affecting other sessions.
 
