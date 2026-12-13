@@ -1,6 +1,26 @@
 # Market Lab release QA • 13 December 2026
 
-Tested the merged application at `5704592` (PR #56, including #49 and the #55 redesign). The follow-up branch changes documentation only. Keep #39 open until final review of the release candidate.
+## PR #58 • local checks before merge
+
+On 13 December 2026, [PR #58](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/58) was open and `origin/main` was at `b136a09`. **Keep #39 open.** The following results apply to `6183578` on `feature/anish`.
+
+- Python 3.14 passed 149 tests and five subtests, with one Starlette TestClient deprecation warning. The seed-42 API test repeated the normal and flash-crash buys twice, checking fills, explanations, five-tick impact and reset.
+- Node 24.14.0 passed both reducer tests. TypeScript checking and the Vite production build passed.
+
+### Final Render walkthrough • not run
+
+After confirming the merge and deployment, record the deployed revision and observed results for each step.
+
+1. Open the root URL without query parameters and check for a populated demo chart, book and sample trades.
+2. Select **Open live workspace**, confirm connectivity and refresh to check that live mode persists.
+3. Submit a 100-unit market buy and compare the order ID, quantity and average price with the fills.
+4. Inspect the explanation and verify that pending impact resolves after five ticks.
+5. Trigger liquidity drought, news shock and flash crash separately and check each scenario's status and market response.
+6. Reset and verify that orders, the selected explanation and active scenario clear and the book repopulates.
+
+## Earlier results for PR #56
+
+The remaining results cover merged revision `5704592`, including #49 and the #55 redesign.
 
 ## Regression results
 
@@ -32,8 +52,8 @@ The [Render site](https://financial-market-microstructure-simulator.onrender.com
 
 No orders, scenario triggers, session changes or resets were sent to Render. The deployment checks establish asset parity and initial connectivity only. The [ArgosX report](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/issues/35#issuecomment-7658684843) covered the public surface only. No new scan or backend security assessment was performed.
 
-## Outstanding checks
+## Limits of the earlier run
 
-- Manually rehearse the [recording script](DEMO.md), inspect chart layout and verify the saved recording offline. No recording was created during automated QA.
+- The [demo video and presentation](DEMO.md) are now complete. Automated QA did not verify the recording or slides.
 - The previous live Featherless check showed an accepted response beside the original. This pass tested deterministic fallback without a provider key. Provider availability remains variable.
 - Native Windows setup, hosted CI status and post-fix ArgosX scores were not verified in this pass.
