@@ -33,7 +33,7 @@ VITE_DATA_MODE=backend VITE_API_URL=http://127.0.0.1:18765 VITE_WS_URL=ws://127.
 
 ## Get ready to record
 
-Open [local Market Lab](http://127.0.0.1:5173/) and look for **Connected** under the page title. Use the top navigation to switch between **Overview**, **Trading** and **Experiments**. If you see **Demo replay** or **Check practice order**, click **Open live workspace**. A practice order cannot produce a fill.
+Open [local live workspace](http://127.0.0.1:5173/?demo=0) and look for **Connected** under the page title. Use the top navigation to switch between **Overview**, **Trading** and **Experiments**. If you see **Demo replay** or **Check practice order**, click **Open live workspace**. A practice order cannot produce a fill.
 
 Record on an isolated local server. The [Render deployment](https://financial-market-microstructure-simulator.onrender.com/) shares a simulation with other visitors. Keep the local provider key unset for a repeatable fallback take.
 

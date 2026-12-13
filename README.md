@@ -70,7 +70,7 @@ VITE_DATA_MODE=backend npm run dev
 
 ### Both platforms
 
-Open http://localhost:5173. The development proxy targets 127.0.0.1:8000. Live mode is the default. Choose **Explore demo replay** or set VITE_DATA_MODE=fixture for sample trades and practice orders without execution. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
+Open http://localhost:5173. The development proxy targets 127.0.0.1:8000. The homepage opens in **Demo replay** with sample trades and practice orders. Choose **Open live workspace** (`?demo=0`) to connect to the simulation. Refresh preserves live mode. Choose **Explore demo replay** to return. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
 
 ### Configuration
 
@@ -80,7 +80,7 @@ Open http://localhost:5173. The development proxy targets 127.0.0.1:8000. Live m
 | SIMULATION_SEED | Defaults to 42 |
 | FRONTEND_ORIGINS | Comma-separated CORS origins |
 | FEATHERLESS_API_KEY | Optional backend-only narration credential |
-| VITE_DATA_MODE | backend for live orders or fixture for replay |
+| VITE_DATA_MODE | backend enables switching from replay to live orders, fixture restricts the app to replay |
 | VITE_API_URL, VITE_WS_URL | Optional HTTP origin and complete WebSocket URL when bypassing the Vite proxy |
 
 Use the example environment files as templates. To load backend/.env, add --env-file .env to the uvicorn command while in backend/. Never put secrets in VITE variables. Use a trusted local session for the demo. State is shared across connected clients and resets discard history.

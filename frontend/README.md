@@ -1,6 +1,6 @@
 # Market Lab — M4 frontend
 
-Node.js 22.12+ recommended. Start the backend from `backend/` with `python -m uvicorn app.main:app --reload --workers 1` after installing requirements. From `frontend/`, run `npm install` and `npm run dev`. Live mode is the default; Vite proxies API and WebSocket requests to localhost:8000. Click Start in Market experiments to advance the initially paused simulation.
+Node.js 22.12+ recommended. Start the backend from `backend/` with `python -m uvicorn app.main:app --reload --workers 1` after installing requirements. From `frontend/`, run `npm install` and `npm run dev`. The homepage opens in demo replay. Choose **Open live workspace** (`?demo=0`) for live mode. Vite proxies API and WebSocket requests to localhost:8000. Click Start in Market experiments to advance the initially paused simulation.
 
 For offline fixture replay, set `VITE_DATA_MODE=fixture` in `.env.local` and restart Vite. For remote backend use `VITE_API_URL` and `VITE_WS_URL` and configure CORS. No automatic fixture fallback.
 
