@@ -1,6 +1,42 @@
 # Market Lab release QA • 13 December 2026
 
-## Final QA for [PR #58](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/58) • merge `23d59e6`
+## Release QA for [PR #61](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/61) • merge `af99105`
+
+No regressions observed. Keep #39 closed. All market changes ran against isolated local servers using the production frontend and seed 42.
+
+### Render and external links • read-only
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Production assets | PASS | Render served `index-uXsse-Uf.js`, `index-CLfdrlxa.css` and the favicon byte-for-byte identical to the local build. |
+| Default homepage | PASS | Chrome showed Demo replay with a populated price line, volume bars, quotes, order book and recent trades. |
+| Workspace switching and history | PASS | Trading stayed selected entering live mode and after refresh. Experiments stayed selected returning to demo, going back to live, going forward and refreshing. |
+| Initial live data | PASS | WebSocket delivered a book snapshot. Metrics showed ₹100.00 mid-price and 300 units of depth on each side. Local paused connections also received book and metrics before any tick. |
+| GitHub, YouTube, presentation and ArgosX | PASS | All four links returned HTTP 200 with expected page titles. Link checks covered reachability only. |
+
+### Local browser checks
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Definitions | PASS | Hover and touch opened Best bid. Keyboard Tab opened Best ask. |
+| Mobile layout | PASS | In Chrome touch emulation the popup fit at 375 px. Overview, Trading and Experiments had no horizontal page overflow at 320, 375 or 414 px. Physical devices were not tested. |
+| Drafts and submission safety | PASS | Reload restored a saved ₹100.07 limit draft for reuse. A 250-unit demo draft loaded in live Trading. Both loads left zero orders and sent no order request. |
+| Replay and snapshots | PASS | Pausing held the saved and current last trade at ₹100.45. After resume the latest moved to ₹100.20 while the saved value stayed fixed. Replace snapshot captured ₹100.20. |
+| Tab history | PASS | Back selected Trading and Forward restored Experiments within live mode. |
+| Missed trades | PASS | Forced a disconnect at ₹100.07 and bought through ₹100.10 and ₹100.13 while disconnected. Reconnection delivered book and metrics. The displayed ₹100.13 matched the REST market response. |
+| Market order, explanation and impact | PASS | 60 at ₹100.07 and 40 at ₹100.10 averaged ₹100.082. Spread cost ₹0.07 plus depth cost ₹0.012 matched slippage ₹0.082. Five-tick impact changed from pending to ₹0.02. |
+| Limit orders and cancellation | PASS | ₹90 rested, ₹101 filled fully and ₹100.07 filled 60 of 100. Cancelling the remainder preserved the 60 filled units. |
+| Narration and fallback | PASS | Live Featherless wording retained the original figures beside the deterministic explanation. Without a key the original remained available. Automated tests covered timeouts and invalid responses. |
+| Scenarios and controls | PASS | Liquidity drought, news shock and flash crash each started. Metrics held during pause and changed on resume. The server confirmed 2× speed. Reset cleared scenario, orders and explanation and restored depth. |
+| Trade history | PASS | Recent trades displayed times, sides, prices and sizes after the simulation ran. |
+
+### Automated checks
+
+- **PASS** — Python 3.14 ran 149 tests and five subtests. One Starlette TestClient deprecation warning concerned httpx.
+- **PASS** — All three Node frontend tests passed, including missed-trade recovery.
+- **PASS** — TypeScript checking and the Vite production build succeeded.
+
+## Earlier QA for [PR #58](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/58) • merge `23d59e6`
 
 All requested checks passed on 13 December 2026. No regressions observed. Issue #39 is ready for closure.
 
