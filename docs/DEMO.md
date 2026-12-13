@@ -31,43 +31,39 @@ SIMULATION_SEED=42 BACKEND_MODE=simulation python -m uvicorn app.main:app --work
 VITE_DATA_MODE=backend VITE_API_URL=http://127.0.0.1:18765 VITE_WS_URL=ws://127.0.0.1:18765/ws/market npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-### Both platforms
+## Get ready to record
 
-Open http://127.0.0.1:5173. Confirm Live connection. To enable optional narration on a trusted local machine add --env-file .env to the backend command. Keep the terminal and environment file off screen.
+Open [local Market Lab](http://127.0.0.1:5173/) and look for **Connected** under the page title. Use the top navigation to switch between **Overview**, **Trading** and **Experiments**. If you see **Demo replay** or **Check practice order**, click **Open live workspace**. A practice order cannot produce a fill.
 
-## Presenter script
+Record on an isolated local server. The [Render deployment](https://financial-market-microstructure-simulator.onrender.com/) shares a simulation with other visitors. Keep the local provider key unset for a repeatable fallback take.
 
-1. Select **Start**. “Each trade on the tape comes from orders meeting in the book.” Show the chart and top five depth on each side. Press **Reset** and wait for PAUSED with an empty order history.
-2. Leave the simulation paused. Select **BUY**, **MARKET**, **100**, then **BUY DEMO**. Click the order ID. “Only 60 units were available at ₹100.07. The remaining 40 traded at ₹100.10.” Point to the two fill records.
-3. “The arrival reference was ₹100.00. We averaged ₹100.082. The ₹0.082 cost per unit includes ₹0.07 to cross the spread and ₹0.012 for additional depth.” Show the pending impact.
-4. Choose **0.5×** and press **Start**. “The simulator waits five market ticks to measure the move.” Look for ₹0.02. Narration arrives asynchronously. For a narrated walkthrough you can pause after settlement and wait up to 20 seconds, then resume. For the timed comparison continue immediately. If a validated Featherless paraphrase appears, show it beside the original. Otherwise explain that the verified figures remain available when AI is offline or its wording fails validation.
-5. Press **Flash crash** and wait for FLASH_CRASH · STARTED. Observe selling and changing depth. Submit **BUY DEMO** again for 100, then pause after impact settles. Select each order ID to compare average, spread and depth costs. “The same quantity can cost more to execute when liquidity changes.” Use the actual values on screen. Manual timing changes the second result.
-6. Press **Reset** before another run. For a separate experiment, press **Start**, **Liquidity drought**, then observe the metrics before placing another order.
+On macOS, silence notifications, hide terminals and open the dashboard in its own window. Press **Shift–Command–5 → Record Selected Portion**. Frame only the dashboard. Under **Options**, choose a local save location and select your microphone for voiceover. Click **Record**.
 
-## Exact replay and backup
+## Presenter script • about 90 seconds
 
-Run this from backend/ to reproduce the comparison twice without relying on click timing.
+| Shot | Click and show | Say |
+| --- | --- | --- |
+| 1. Market in motion | **Experiments → Simulation controls → Start**. Return to **Overview**. Show **Price chart**, **Order book** and **Recent trades**. | “Traders and automated agents share one simulated exchange. Each trade on this chart comes from orders matching in the book.” |
+| 2. Find the liquidity | **Experiments → Reset**. Wait for **PAUSED**. Go to **Trading** and point to 60 units at the best ask of ₹100.07. | “I want 100 units. Only 60 are available at the best price. What will the other 40 cost?” |
+| 3. Place the order | In **Place an order**, choose **BUY**, **MARKET**, quantity **100**, then **Buy DEMO**. Under **My orders**, click the order ID and scroll to **Order explanation**. | “We bought 60 at ₹100.07 and 40 at ₹100.10. Our average was ₹100.082. The simulator records both fills in execution order.” |
+| 4. Explain slippage | Point to the reference, spread cost, depth cost and pending impact. Hold this view for three seconds. | “The reference was ₹100.00. Crossing the spread cost seven paise per unit. Going deeper cost another 1.2 paise. That gives us 8.2 paise of slippage.” |
+| 5. Let time pass | **Experiments → Simulation speed → 0.5× → Start**. Return to **Trading**. When the impact appears, use **Experiments → Pause**. | “Impact was pending until five simulation ticks passed. For this buy, the market moved up two paise from the reference.” |
+| 6. Change the market | While paused, click **Flash crash** and check **FLASH_CRASH · STARTED**. Click **Start**. Switch to **Trading** and repeat **Buy DEMO** for 100 units about one second after starting. Wait for impact, then **Experiments → Pause**. | “I’m repeating the same order during a burst of selling. Watch what happens to the prices available for the next 100 units.” |
+| 7. Compare | In **Trading → My orders**, select the first ID, then the second. Read the two slippage values on screen. In **Experiments → Market metrics**, expand **Bid depth** or **VWAP · 50 ticks**. | “The quantity stayed the same. The liquidity changed. The fills show us where the extra cost came from.” |
 
-```sh
-python -m pytest -q tests/test_demo_journey.py
-```
+Manual clicks affect the second result. If the order costs less, describe that difference instead. To repeat, click **Experiments → Reset**. For a separate comparison, try **Liquidity drought** or **News shock** and inspect the metrics.
 
-The test uses the real REST app and advances the clock explicitly. Submit at tick 0, start the crash at tick 5, buy again at tick 10 and read the second impact at tick 15.
+## Exact replay and fallback
+
+From backend/ with the environment active, run `python -m pytest -q tests/test_demo_journey.py`. This uses the real REST app and controls tick timing. Buy at tick 0, start the crash at tick 5, buy again at tick 10 and read the second impact at tick 15.
 
 | Seed 42 | Slippage per unit | Depth cost | Five-tick impact |
 | --- | --- | --- | --- |
 | First buy | ₹0.082 | ₹0.012 | ₹0.02 |
 | Crash buy at tick 10 | ₹0.3235 | ₹0.2785 | ₹-1.14 |
 
-If the dashboard shows Fixture replay, restart Vite with the backend environment above. Check /health on port 18765. Pending impact requires a running simulation. If the provider is unavailable, restart without --env-file and with FEATHERLESS_API_KEY unset. If the live sequence drifts, reset and repeat. Use the exact replay for numerical comparisons.
+For an optional AI take, restart the local backend with `--env-file .env` appended to the Uvicorn command. Repeat shots 2–5. After pausing, return to **Trading → Order explanation** and allow up to 20 seconds. If **Featherless AI · Plain language** appears, say “The AI can simplify the wording. The original figures stay visible for comparison.” Otherwise say “The simulator explains every recorded fill directly, even without an AI response.”
 
-## Record a fallback on macOS
+If the page shows **Reconnecting**, check [local health](http://127.0.0.1:18765/health), confirm both terminals are running and wait for **Connected**. A paused market cannot advance pending impact. A reset clears prior orders.
 
-1. Use the no-key setup above for the most repeatable fallback. Open http://127.0.0.1:5173 in a separate window. Check **Live connection**, click **Reset** and make sure the ask starts at ₹100.07. Hide notifications and close any private tabs.
-2. Press **Shift–Command–5**, select **Record Selected Portion** and drag the frame around the dashboard only. Under **Options**, choose a local save location and select a microphone only if you want voiceover. Click **Record**.
-3. Click **Start**, show the moving chart and trades, then **Reset**. Leave the market paused. Choose **BUY → MARKET → 100 → BUY DEMO**. Click the new order ID and hold on the two fills and pending impact for three seconds.
-4. Set **0.5×**, click **Start**, then show the updated impact. Click **Flash crash** and submit **BUY DEMO** again after STARTED appears. Pause once the second impact is visible. Select each order in turn. Read its actual cost figures aloud.
-5. Stop with **Command–Control–Escape** or the menu bar stop button. Play the saved movie offline. Check both fill rows, cost labels, impact and scenario status are readable before saving the backup.
-6. For a separate AI clip, restart the backend with --env-file .env on the trusted demo machine and repeat the first order. Record the optional paragraph only if it appears beside the original. Never show the environment file.
-
-Two automated production-bundle rehearsals with real HTTP and WebSocket traffic passed after the synchronization fix. A separate provider-enabled run displayed accepted narration for the first order. See [QA](QA.md) for scope. These runs used a DOM harness. A manual screen recording is still outstanding.
+Stop with **Command–Control–Escape** or the menu bar stop button. Play the saved file offline. Check the spoken numbers against both order IDs, confirm the fill rows and impact are legible, and keep a backup copy. [Automated rehearsal results](QA.md) are separate from your recording. Keep #37 open until the recording is saved and checked.

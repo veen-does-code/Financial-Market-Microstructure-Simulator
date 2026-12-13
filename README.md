@@ -1,5 +1,9 @@
 # Financial Market Microstructure Simulator
 
+[Open Market Lab](https://financial-market-microstructure-simulator.onrender.com/) · [Explore the sample replay](https://financial-market-microstructure-simulator.onrender.com/?demo=1) · [Rehearse locally](docs/DEMO.md)
+
+The live deployment shares one market across visitors. Use the sample replay for a walkthrough without affecting other sessions.
+
 Team 900 LPA built this virtual exchange for HackOdisha 6.0. Submit a simulated order, inspect which resting quotes it consumed, then compare the cost of crossing the spread with the extra cost of walking the book. No real money or external market feed is involved.
 
 ## Features and architecture
@@ -66,7 +70,7 @@ VITE_DATA_MODE=backend npm run dev
 
 ### Both platforms
 
-Open http://localhost:5173. The development proxy targets localhost:8000. Without VITE_DATA_MODE=backend the frontend runs in fixture mode and does not submit real simulation orders. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
+Open http://localhost:5173. The development proxy targets 127.0.0.1:8000. Live mode is the default. Choose **Explore demo replay** or set VITE_DATA_MODE=fixture for sample trades and practice orders without execution. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
 
 ### Configuration
 
@@ -117,4 +121,5 @@ Tests live in backend/tests and frontend/tests. Project notes are in docs/ and b
 
 - **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. A live response passed validation and appeared beside the original in the React panel. Rate limits, timeouts and unchanged wording still fall back to the original.
 - **Graphify** is connected to this repository. The workspace `financial-market-microstructure-simulator` indexed `main` successfully (686 nodes: functions and files, 1 of 1 repositories indexed, 100% success). We use its code graph to trace callers, dependencies and change impact. Screenshot: [docs/assets/graphify-overview.png](docs/assets/graphify-overview.png). The index covers `main` only and the Free plan indexes only the README from documentation.
-- **ArgosX** has no verified report or score yet. Gnani voice entry is deferred. Orders use the manual ticket.
+- **ArgosX** scored the public surface on 13 December 2026. The [repository owner’s report](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/issues/35#issuecomment-7658684843) lists VibeScore **82/100**, Security **72/100**, UX **85/100**, Accessibility **89/100** and Performance **100/100**. The scan did not assess the backend. [PR #56](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/56) addressed findings. A fresh scan is recommended to measure the changes.
+- Gnani voice entry is deferred. Orders use the manual ticket.
