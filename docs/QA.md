@@ -1,22 +1,25 @@
 # Market Lab release QA • 13 December 2026
 
-## PR #58 • local checks before merge
+## Final QA for [PR #58](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/58) • merge `23d59e6`
 
-On 13 December 2026, [PR #58](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/58) was open and `origin/main` was at `b136a09`. **Keep #39 open.** The following results apply to `6183578` on `feature/anish`.
+All requested checks passed on 13 December 2026. No regressions observed. Issue #39 is ready for closure.
 
-- Python 3.14 passed 149 tests and five subtests, with one Starlette TestClient deprecation warning. The seed-42 API test repeated the normal and flash-crash buys twice, checking fills, explanations, five-tick impact and reset.
-- Node 24.14.0 passed both reducer tests. TypeScript checking and the Vite production build passed.
+### [Render deployment](https://financial-market-microstructure-simulator.onrender.com/) • read-only
 
-### Final Render walkthrough • not run
+- Health returned `ok`. The deployed JavaScript and CSS matched the merged production build byte for byte.
+- Chrome opened the root URL in **Demo replay** with a populated price line, volume bars and a last trade of ₹100.45.
+- **Open live workspace** selected `?demo=0`. The dashboard showed **Connected** and received a WebSocket book snapshot both before and after refresh. **Explore demo replay** returned to `?demo=1`, which persisted after refresh.
+- The [GitHub repository](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator), [YouTube demo](https://youtu.be/b3arXSnfgG4), [presentation](https://drive.google.com/file/d/1sjY8ECGdp-qpJz_kXn_0FFLnAZpIfhHh/view?usp=sharing) and [ArgosX report](https://getargosx.com/r/gdgedyrg) returned HTTP 200 with the expected page titles. These were link checks only.
 
-After confirming the merge and deployment, record the deployed revision and observed results for each step.
+### Isolated local browser session • production build, seed 42
 
-1. Open the root URL without query parameters and check for a populated demo chart, book and sample trades.
-2. Select **Open live workspace**, confirm connectivity and refresh to check that live mode persists.
-3. Submit a 100-unit market buy and compare the order ID, quantity and average price with the fills.
-4. Inspect the explanation and verify that pending impact resolves after five ticks.
-5. Trigger liquidity drought, news shock and flash crash separately and check each scenario's status and market response.
-6. Reset and verify that orders, the selected explanation and active scenario clear and the book repopulates.
+- A 100-unit market buy filled 60 at ₹100.07 and 40 at ₹100.10. The explanation showed a ₹100.082 average, ₹0.07 spread cost and ₹0.012 depth cost. Five-tick impact changed from pending to ₹0.02 after Start.
+- A ₹90 limit buy rested with 100 units unfilled. A ₹101 limit buy filled all 100 units at prices from ₹100.00 to ₹100.08.
+- Liquidity drought, news shock and flash crash each showed STARTED. Metrics held steady while paused and changed on resume. Reset cleared the scenario, orders and selected explanation and repopulated the book.
+
+### Automated checks on the merge
+
+Python 3.14 passed 149 tests and five subtests, with one Starlette TestClient deprecation warning. Node 24.14.0 passed both frontend reducer tests. TypeScript checking and the Vite production build passed.
 
 ## Earlier results for PR #56
 
