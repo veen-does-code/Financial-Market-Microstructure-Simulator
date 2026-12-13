@@ -1,13 +1,14 @@
 import type { ExplainedOrder } from "../types/market";
+import MarketTerm from "./MarketTerm";
 
 const fields = [
-  ["avg_fill_price", "Average price", "Quantity-weighted execution price"],
-  ["reference_price", "Reference", "Midpoint at arrival, falling back to the last trade"],
-  ["slippage_ticks", "Slippage", "Execution cost relative to the reference price"],
-  ["spread_cost_ticks", "Spread cost", "Cost of crossing the spread"],
-  ["depth_cost_ticks", "Depth cost", "Additional cost of consuming liquidity beyond the best quote"],
-  ["impact_ticks_5", "Five-tick impact", "Signed market move from the reference after five simulation ticks"],
-];
+  ["avg_fill_price", "Average fill price"],
+  ["reference_price", "Reference"],
+  ["slippage_ticks", "Slippage"],
+  ["spread_cost_ticks", "Spread cost"],
+  ["depth_cost_ticks", "Depth cost"],
+  ["impact_ticks_5", "Five-tick impact"],
+] as const;
 
 export default function FillExplanation({ order, connected }: {
   order?: ExplainedOrder;
@@ -30,8 +31,8 @@ export default function FillExplanation({ order, connected }: {
     <p className="muted">Execution at submission</p>
     <p className="leading-relaxed">{text || (connected ? "Waiting for explanation…" : "Explanation unavailable")}</p>
     {detail && <dl className="grid grid-cols-2 gap-3">
-      {fields.map(([key, label, definition]) => <div key={key}>
-        <dt className="muted underline decoration-dotted" title={definition} tabIndex={0}>{label}</dt>
+      {fields.map(([key, term]) => <div key={key}>
+        <dt className="muted"><MarketTerm term={term} /></dt>
         <dd>{detail.numbers[key] ?? (key === "impact_ticks_5" && detail.impact_status === "pending" ? "Pending" : "—")}</dd>
       </div>)}
     </dl>}

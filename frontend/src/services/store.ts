@@ -6,6 +6,7 @@ export type State = {
   trades: Trade[];
   orders: ExplainedOrder[];
   selected?: string;
+  lastTradePrice?: string;
 };
 export const initial: State = { run: "", latest: {}, trades: [], orders: [] };
 type Action = MarketEvent
@@ -35,8 +36,12 @@ export function reduce(state: State, e: Action): State {
     return { ...s, selected: id, orders: [e.payload, ...s.orders.filter(o => o.order_id !== id)] };
   }
   const next = { ...s, latest: { ...s.latest, [e.event]: e.payload } };
-  if (e.event === "trade" && !s.trades.some(t => t.trade_id === e.payload.trade_id))
+  if (e.event === "book_snapshot" && e.payload.last_trade_price != null)
+    next.lastTradePrice = e.payload.last_trade_price;
+  if (e.event === "trade" && !s.trades.some(t => t.trade_id === e.payload.trade_id)) {
+    next.lastTradePrice = e.payload.price;
     next.trades = [...s.trades, e.payload].slice(-10000);
+  }
   if (e.event === "order_update") {
     const order = e.payload;
     next.orders = [order, ...s.orders.filter(o => o.order_id !== order.order_id)];

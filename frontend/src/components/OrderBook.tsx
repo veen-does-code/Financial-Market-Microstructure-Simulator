@@ -1,4 +1,5 @@
 import type { Book, Level, Side } from "../types/market";
+import MarketTerm from "./MarketTerm";
 export default function OrderBook({
   book,
   onPrice,
@@ -37,15 +38,15 @@ export default function OrderBook({
     <>
       <div className="book-label">
         <span>Price</span>
-        <span>Size</span>
-        <span>Total</span>
+        <span><MarketTerm term="Size" /></span>
+        <span><MarketTerm term="Total" /></span>
       </div>
       <div className="book-side">
         {rows(asks, true)}
         {!asks.length && <p className="empty">No asks</p>}
       </div>
       <div className="spread">
-        <span>SPREAD</span>
+        <MarketTerm term="Spread" label="SPREAD" />
         <strong>{book?.spread ?? "—"}</strong>
       </div>
       <div className="book-side">

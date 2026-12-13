@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 export const destinations = [
   { name: "Overview", title: "Market overview", hint: "Chart, quotes and recent trades" },
-  { name: "Trading", title: "Trading desk", hint: "Place an order and review its execution" },
-  { name: "Experiments", title: "Market experiments", hint: "Run a scenario and explore market metrics" },
+  { name: "Trading", title: "Trading desk", hint: "Place orders, load saved drafts and review fills" },
+  { name: "Experiments", title: "Market experiments", hint: "Run scenarios, compare quote snapshots and explore metrics" },
 ] as const;
 export type View = typeof destinations[number]["name"];
 

@@ -3,6 +3,15 @@ import assert from "node:assert/strict";
 import { initial, reduce } from "../src/services/store.ts";
 
 const send = (s, event, payload, run_id = "A") => reduce(s, { event, payload, run_id });
+
+test("a reconnect snapshot updates the last price even when trades were missed", () => {
+  let state = send(initial, "trade", { trade_id: "one", price: "99.00" });
+  state = send(state, "book_snapshot", { last_trade_price: "101.00" });
+  assert.equal(state.lastTradePrice, "101.00");
+  state = send(state, "trade", { trade_id: "two", price: "101.25" });
+  assert.equal(state.lastTradePrice, "101.25");
+  assert.equal(send(state, "book_snapshot", {}, "B").lastTradePrice, undefined);
+});
 test("updates follow the order, preserve selection and stop at reset", () => {
   let state = send(initial, "book_snapshot", {});
   for (const order_id of ["one", "two"]) {
