@@ -1,9 +1,8 @@
 import type { OrderRequest } from "../types/market";
 const fixtureBuild = import.meta.env.VITE_DATA_MODE === "fixture";
-export const canSwitchReplay = !fixtureBuild &&
-  (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_REPLAY === "true");
+export const canSwitchReplay = !fixtureBuild && import.meta.env.VITE_ENABLE_DEMO_REPLAY !== "false";
 export const fixtureMode = fixtureBuild ||
-  (canSwitchReplay && new URLSearchParams(location.search).get("demo") === "1");
+  (canSwitchReplay && new URLSearchParams(location.search).get("demo") !== "0");
 export const wsUrl =
   import.meta.env.VITE_WS_URL ||
   `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/market`;

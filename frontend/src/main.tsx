@@ -199,7 +199,7 @@ function App() {
       <div className="session-bar">
         <div role="status" className={"connection " + status}><i/>{fixtureMode ? "Demo replay" : status === "connected" ? "Connected" : status === "connecting" ? "Connecting…" : "Reconnecting…"}</div>
         <span>{fixtureMode ? (replayPaused ? "Replay paused" : "Sample trades") : book?.simulation_status?.toLowerCase() || "Market feed"}</span>
-        {canSwitchReplay && (fixtureMode ? <a href={location.pathname + location.hash}>Open live workspace ↗</a> :
+        {canSwitchReplay && (fixtureMode ? <a href={"?demo=0" + location.hash}>Open live workspace ↗</a> :
           <a href={"?demo=1" + location.hash}>Explore demo replay ↗</a>)}
       </div>
       {error && <p role="alert" className="warning">{error}</p>}
