@@ -1,34 +1,39 @@
-# M5 verification after PRs #47 and #48
+# Market Lab release QA • 13 December 2026
 
-Tested the feature/anish runtime at 2da2318 against main e896605. Repeat after PR #49 merges.
+Tested the merged application at `5704592` (PR #56, including #49 and the #55 redesign). The follow-up branch changes documentation only. Keep #39 open until final review of the release candidate.
 
-| Check | Result |
+## Regression results
+
+| Check | Observed result |
 | --- | --- |
-| Backend CI command, Python 3.14 locally | 129 passed and five subtests passed. One Starlette TestClient deprecation warning. CI uses Python 3.12. |
-| Node 24, TypeScript and production bundle | Two reducer tests passed. npm run build passed. |
-| Seed 42, no provider key | Two deterministic REST replays passed, including reset, impact settlement and the flash crash comparison. |
-| Live services | Vite served all three panels on 5173. Health and CORS passed on 18765. Another local process on 8000 returned 404 for /health. |
-| React integration | Two automated runs with a temporary jsdom and native canvas harness, real React components, live Uvicorn REST and WebSocket. Buy, book and tape updates, chart pixel change, pending then settled impact, pause, speed, resume, three scenario events, scenario buy, sell, partial fill, resting limit cancellation, disconnect, reconnect and reset passed. Injected request failure showed an error and disabled duplicate clicks. |
-| Narration | 18 tests passed. A live Qwen/Qwen2.5-7B-Instruct response passed validation and rendered beside the original in React. HTTP 429, timeout and identical output were also observed during diagnosis. |
+| Backend on macOS arm64, Python 3.14 | 149 tests and five subtests passed. One Starlette TestClient warning about deprecated httpx integration. CI targets Python 3.12. |
+| Frontend on Node 24 | Both reducer tests passed. TypeScript checking and the Vite production build passed. |
+| Pause and speed regression from #49 | The merged WebSocket tests passed, including a queued RUNNING snapshot followed by PAUSED for two clients, and speed changes while paused. Live DOM checks also passed pause, resume and speed changes. |
+| Deterministic execution | Two production-bundle rehearsals reproduced the seed-42 values below. The original text remained visible with narration disabled. |
+| Replay mode | With ?demo=1 the ticket displayed “Check practice order”, confirmed the practice check, opened no market socket and kept simulation controls disabled. |
 
-The DOM harness is local QA tooling. It does not establish pixel correctness in a real browser. No hosted CI result, deployment, manual rehearsal or recording is claimed.
+### Repeat the automated tests
 
-## Rehearsal and compatibility checks
+From backend/ in the activated environment run `python -m pytest -q`. For the seed comparison alone use `python -m pytest -q tests/test_demo_journey.py`. From frontend/ run `node --experimental-strip-types --test tests/explanations.test.mjs` and `npm run build` (PowerShell can use `npm.cmd`). See [platform setup](../README.md#run-locally).
 
-- Two automated no-key runs used the production bundle in a DOM and canvas harness with a real Uvicorn server. Each started the simulation, reset, submitted 100 units at tick 0, triggered FLASH_CRASH at tick 5, bought 100 again at tick 10, verified impact at tick 15, compared both selected orders and reset. Slippage was ₹0.082 and ₹0.3235 respectively.
-- In a separate provider-enabled run the first order displayed approved narration. The second order still had deterministic text alone when checked. The previous prompt permitted an unchanged original, rejected by the identity check. The new prompt requires the first phrase to change. Every sentence is still compared with its original and approved variant.
-- A clean tracked-file export at ec2dcdb passed macOS virtual environment creation, activation, installation, 127 backend tests before the two new regressions, npm ci, two reducer tests, build, both startups and health. PowerShell and native Windows execution remain unverified.
+## Local end-to-end checks
 
-## M3 handoff for #33
+The local production JavaScript bundle ran in a temporary jsdom and native canvas harness against Uvicorn on 127.0.0.1:18765. The Vite workspace was also started on 127.0.0.1:5173. The harness used actual REST calls and WebSocket messages. It does not verify browser layout, camera framing or audio.
 
-**High demo priority.** With simulation running at 2×, trigger Flash crash, submit a market buy and pause after impact. Previously the dashboard sometimes stayed RUNNING even though GET /api/v1/market returned PAUSED. The same missing snapshot affected speed changes while paused. An older queued snapshot could outlive the REST update because idle ticks skipped broadcast.
+1. **Overview** — verified the initial quote, chart pixel changes after trades and rows in Recent trades. Reset in Experiments restored the paused seed book.
+2. **Trading** — bought 100 units at market. The order showed 60 at ₹100.07 and 40 at ₹100.10, average ₹100.082. The explanation displayed ₹0.07 spread cost and ₹0.012 depth cost. Impact changed from pending to ₹0.02 after five ticks.
+3. **Experiments** — tested 0.5× and 2× speeds, Start, Pause, resume, Reset, Liquidity drought, News shock and Flash crash. All three STARTED events arrived. Checked the nine metric entries and verified duplicate prevention and error display with an intentionally failed local scenario request.
+4. **Comparison** — at 0.5×, paused after the first impact and started Flash crash at tick 5. Bought 100 again at tick 10. At tick 15 the second order showed ₹0.3235 slippage, ₹0.2785 depth cost and ₹-1.14 impact. Selecting each order restored its own figures. Both timed runs passed. Human click timing can change the comparison.
+5. **Other order paths** — after a reset, sold 100 then 650 while paused. The second order reported 150 unfilled. Reset, entered a buy limit at ₹95.00, cancelled it and confirmed CANCELLED. Closed the local socket, observed the reconnect warning and verified the selected cancelled order after reconnection. Reset cleared history.
 
-In backend/app/api/engine_runtime.py, pause and set_speed now mark the runtime dirty for the next snapshot. Both regression tests failed before the change and passed afterward. Run `python -m pytest -q tests/test_simulation_sync.py` from backend/ to check queued state on two clients and paused speed changes. Keep #33 open until verified on merged code.
+## Shared deployment • read-only checks
 
-## Repeat
+The [Render site](https://financial-market-microstructure-simulator.onrender.com/), /health and /api/v1/market returned HTTP 200. Health returned ok and the market reported simulation mode. The deployed JavaScript and CSS matched the local build byte for byte. A TLS-verified /ws/market connection received a book_snapshot with nine bid and nine ask levels. The Python client used the certifi CA bundle after the system trust store failed certificate verification.
 
-Run the backend and frontend checks in the README. Run the sequence in [DEMO.md](DEMO.md) on an isolated server. To verify partial fills, reset and sell 650 at market while paused. Expect 600 filled and 50 unfilled. Reset again, place a buy limit at 95.00, cancel it and verify CANCELLED. Disconnect the socket, check the stale-data warning, reconnect and check the selected order. Reset and confirm the prior run disappears.
+No orders, scenario triggers, session changes or resets were sent to Render. The deployment checks establish asset parity and initial connectivity only. The [ArgosX report](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/issues/35#issuecomment-7658684843) covered the public surface only. No new scan or backend security assessment was performed.
 
-## Handoff for M4
+## Outstanding checks
 
-When bringing in the dashboard redesign, mount FillExplanation in ExplanationSlot with the selected order, and MetricsPanel in MetricsSlot with metrics_update. Retain OrderTicket.onSubmitted, the reducer's order/run guards and the selected-order GET on reconnect. Use one set of experiment controls. Port ScenarioControls into Experiments or delegate to it, retaining the confirmed simulation response handler. Do not start a second socket. Later maker fills belong to the cumulative order history. The explanation describes only the original taker execution.
+- Manually rehearse the [recording script](DEMO.md), inspect chart layout and verify the saved recording offline. No recording was created during automated QA.
+- The previous live Featherless check showed an accepted response beside the original. This pass tested deterministic fallback without a provider key. Provider availability remains variable.
+- Native Windows setup, hosted CI status and post-fix ArgosX scores were not verified in this pass.
