@@ -4,6 +4,8 @@ Node.js 22.12+ recommended. Start the backend from `backend/` with `python -m uv
 
 For offline fixture replay, set `VITE_DATA_MODE=fixture` in `.env.local` and restart Vite. For remote backend use `VITE_API_URL` and `VITE_WS_URL` and configure CORS. No automatic fixture fallback.
 
+In development, open `/?demo=1` to try replay. To offer the same switch in a production demo, set `VITE_ENABLE_DEMO_REPLAY=true` before running `npm run build`. A default production build uses the live backend even when that query parameter is present.
+
 Scenario controls call the three uppercase scenario names in the backend schema. Impact compares the locally observed pre-request snapshot with current market values; it is not a causal estimate or frozen final result. Metrics and explanation slots accept backend payloads for M5 integration. The current backend does not publish fill_explanation events.
 
 ## Checks

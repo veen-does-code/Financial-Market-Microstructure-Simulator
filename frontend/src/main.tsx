@@ -22,7 +22,7 @@ import OrderTicket from "./components/OrderTicket";
 
 import { connect } from "./services/socket";
 import { replay } from "./services/fixtures";
-import { fixtureMode, wsUrl, request } from "./services/api";
+import { canSwitchReplay, fixtureMode, wsUrl, request } from "./services/api";
 import { initial, reduce } from "./services/store";
 import type { Connection, Side } from "./types/market";
 
@@ -175,8 +175,8 @@ function App() {
       <div className="session-bar">
         <div role="status" className={"connection " + status}><i/>{fixtureMode ? "Demo replay" : status === "connected" ? "Connected" : status === "connecting" ? "Connecting…" : "Reconnecting…"}</div>
         <span>{fixtureMode ? "Sample trades" : book?.simulation_status?.toLowerCase() || "Market feed"}</span>
-        {fixtureMode ? (import.meta.env.VITE_DATA_MODE !== "fixture" && <a href={location.pathname}>Open live workspace ↗</a>) :
-          <a href="?demo=1">Explore demo replay ↗</a>}
+        {canSwitchReplay && (fixtureMode ? <a href={location.pathname}>Open live workspace ↗</a> :
+          <a href="?demo=1">Explore demo replay ↗</a>)}
       </div>
       {error && <p role="alert" className="warning">{error}</p>}
       {status === "reconnecting" && <p className="warning">Waiting for the exchange to reconnect. Displayed prices may be out of date.</p>}
