@@ -175,7 +175,7 @@ function App() {
       <div className="session-bar">
         <div role="status" className={"connection " + status}><i/>{fixtureMode ? "Demo replay" : status === "connected" ? "Connected" : status === "connecting" ? "Connecting…" : "Reconnecting…"}</div>
         <span>{fixtureMode ? "Sample trades" : book?.simulation_status?.toLowerCase() || "Market feed"}</span>
-        {fixtureMode ? (import.meta.env.VITE_DATA_MODE !== "fixture" && <a href={location.pathname}>Open live workspace ↗</a>) :
+        {fixtureMode ? (import.meta.env.VITE_DATA_MODE !== "fixture" && <a href="?demo=0">Open live workspace ↗</a>) :
           <a href="?demo=1">Explore demo replay ↗</a>}
       </div>
       {error && <p role="alert" className="warning">{error}</p>}

@@ -2,7 +2,9 @@
 
 [Launch Market Lab](https://financial-market-microstructure-simulator.onrender.com/) · [View the sample replay](https://financial-market-microstructure-simulator.onrender.com/?demo=1)
 
-In **Overview**, compare the best ask with the volume available at that price. In **Trading**, submit a simulated order and select its ID to inspect the fills. In **Experiments**, change market conditions and explore the metrics. The live market is shared. Use the [local demonstration](DEMO.md) for a reproducible comparison.
+[Watch the YouTube demo](https://youtu.be/b3arXSnfgG4) · [View the final presentation](https://drive.google.com/file/d/1sjY8ECGdp-qpJz_kXn_0FFLnAZpIfhHh/view?usp=sharing)
+
+Choose **Open live workspace** from the demo replay to connect to the shared simulation. In **Overview**, compare the best ask with the volume available at that price. In **Trading**, submit a simulated order and select its ID to inspect the fills. In **Experiments**, change market conditions and explore the metrics. The live market is shared. Use the [local demonstration](DEMO.md) for a reproducible comparison.
 
 ## Why the quoted price differs from the fill
 
@@ -47,21 +49,11 @@ Graphify indexed the repository's `main` branch (686 nodes, 1 of 1 repositories,
 
 ### ArgosX public-surface assessment
 
-The [repository owner reported these results](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/issues/35#issuecomment-7658684843) for the live site on **13 December 2026**. The backend was outside the scope of this assessment.
-
-| Measure | Score |
-| --- | ---: |
-| VibeScore | 82/100 |
-| Security | 72/100 |
-| UX | 85/100 |
-| Accessibility | 89/100 |
-| Performance | 100/100 |
-
-[PR #56](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/56) addressed the reported findings. These scores describe the original scan. A fresh scan of the updated deployment is recommended.
+The [ArgosX report](https://getargosx.com/r/gdgedyrg) shows a VibeScore of **100/100**, up from **82/100**. Security, accessibility and performance each scored **100/100**. The assessment covered only the public surface and excluded the backend.
 
 ### Release checks
 
-[QA](QA.md) records 149 passing backend tests, two frontend reducer tests and a successful production build. Local React DOM checks exercised simulated orders, socket updates, chart changes, scenario controls and reconnect. Read-only deployment checks verified the public page, asset parity, health, market state and initial WebSocket snapshot. Two automated seed-42 rehearsals passed using the built frontend, a DOM harness and the live API. Manual browser presentation and recording remain outstanding.
+[QA](QA.md) records 149 passing backend tests, two frontend reducer tests and a successful production build. Local React DOM checks exercised simulated orders, socket updates, chart changes, scenario controls and reconnect. Read-only deployment checks verified the public page, asset parity, health, market state and initial WebSocket snapshot. Two automated seed-42 rehearsals passed using the built frontend, a DOM harness and the live API. The video and final presentation are complete. See the QA log for the status of post-deployment checks.
 
 ## Limits and next steps
 

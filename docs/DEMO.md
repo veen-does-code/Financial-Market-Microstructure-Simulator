@@ -1,5 +1,11 @@
 # What did the next 100 units cost?
 
+[Watch the YouTube demo](https://youtu.be/b3arXSnfgG4) · [View the final presentation](https://drive.google.com/file/d/1sjY8ECGdp-qpJz_kXn_0FFLnAZpIfhHh/view?usp=sharing)
+
+The [ArgosX report](https://getargosx.com/r/gdgedyrg) shows a VibeScore of **100/100**, up from **82/100**. Security, accessibility and performance each scored **100/100**. The assessment covered only the public surface and excluded the backend.
+
+## Reproduce the demo locally
+
 Use a private simulation session with no other clients submitting orders. Run the backend from backend/ with the virtual environment active and the frontend from frontend/ in another terminal. Follow the [platform setup](../README.md#run-locally) first. Stop existing servers before using these alternate ports.
 
 ### Windows PowerShell
@@ -31,9 +37,9 @@ SIMULATION_SEED=42 BACKEND_MODE=simulation python -m uvicorn app.main:app --work
 VITE_DATA_MODE=backend VITE_API_URL=http://127.0.0.1:18765 VITE_WS_URL=ws://127.0.0.1:18765/ws/market npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-## Get ready to record
+## Recording setup for future takes
 
-Open [local Market Lab](http://127.0.0.1:5173/) and look for **Connected** under the page title. Use the top navigation to switch between **Overview**, **Trading** and **Experiments**. If you see **Demo replay** or **Check practice order**, click **Open live workspace**. A practice order cannot produce a fill.
+Open [local live workspace](http://127.0.0.1:5173/?demo=0) and look for **Connected** under the page title. Use the top navigation to switch between **Overview**, **Trading** and **Experiments**. If you see **Demo replay** or **Check practice order**, click **Open live workspace**. A practice order cannot produce a fill.
 
 Record on an isolated local server. The [Render deployment](https://financial-market-microstructure-simulator.onrender.com/) shares a simulation with other visitors. Keep the local provider key unset for a repeatable fallback take.
 
@@ -66,4 +72,4 @@ For an optional AI take, restart the local backend with `--env-file .env` append
 
 If the page shows **Reconnecting**, check [local health](http://127.0.0.1:18765/health), confirm both terminals are running and wait for **Connected**. A paused market cannot advance pending impact. A reset clears prior orders.
 
-Stop with **Command–Control–Escape** or the menu bar stop button. Play the saved file offline. Check the spoken numbers against both order IDs, confirm the fill rows and impact are legible, and keep a backup copy. [Automated rehearsal results](QA.md) are separate from your recording. Keep #37 open until the recording is saved and checked.
+Stop with **Command–Control–Escape** or the menu bar stop button. Play the saved file offline. Check the spoken numbers against both order IDs, confirm the fill rows and impact are legible, and keep a backup copy. [Automated rehearsal results](QA.md) are separate from your recording.

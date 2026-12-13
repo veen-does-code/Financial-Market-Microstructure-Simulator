@@ -1,6 +1,6 @@
 # Financial Market Microstructure Simulator
 
-[Open Market Lab](https://financial-market-microstructure-simulator.onrender.com/) · [Explore the sample replay](https://financial-market-microstructure-simulator.onrender.com/?demo=1) · [Rehearse locally](docs/DEMO.md) · [Watch YouTube Demo](https://youtu.be/b3arXSnfgG4) · [View Presentation PDF](https://drive.google.com/file/d/1sjY8ECGdp-qpJz_kXn_0FFLnAZpIfhHh/view?usp=sharing)
+[Open Market Lab](https://financial-market-microstructure-simulator.onrender.com/) · [Explore the sample replay](https://financial-market-microstructure-simulator.onrender.com/?demo=1) · [Rehearse locally](docs/DEMO.md) · [Watch the YouTube demo](https://youtu.be/b3arXSnfgG4) · [View the final presentation](https://drive.google.com/file/d/1sjY8ECGdp-qpJz_kXn_0FFLnAZpIfhHh/view?usp=sharing)
 
 The live deployment shares one market across visitors. Use the sample replay for a walkthrough without affecting other sessions.
 
@@ -70,7 +70,7 @@ VITE_DATA_MODE=backend npm run dev
 
 ### Both platforms
 
-Open http://localhost:5173. The development proxy targets 127.0.0.1:8000. Live mode is the default. Choose **Explore demo replay** or set VITE_DATA_MODE=fixture for sample trades and practice orders without execution. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
+Open http://localhost:5173. The development proxy targets 127.0.0.1:8000. The homepage opens in **Demo replay** with sample trades and practice orders. Choose **Open live workspace** (`?demo=0`) to connect to the simulation. Refresh preserves live mode. Choose **Explore demo replay** to return. See [the demo guide](docs/DEMO.md) for alternate ports and the seed-42 walkthrough.
 
 ### Configuration
 
@@ -80,7 +80,7 @@ Open http://localhost:5173. The development proxy targets 127.0.0.1:8000. Live m
 | SIMULATION_SEED | Defaults to 42 |
 | FRONTEND_ORIGINS | Comma-separated CORS origins |
 | FEATHERLESS_API_KEY | Optional backend-only narration credential |
-| VITE_DATA_MODE | backend for live orders or fixture for replay |
+| VITE_DATA_MODE | backend enables switching from replay to live orders, fixture restricts the app to replay |
 | VITE_API_URL, VITE_WS_URL | Optional HTTP origin and complete WebSocket URL when bypassing the Vite proxy |
 
 Use the example environment files as templates. To load backend/.env, add --env-file .env to the uvicorn command while in backend/. Never put secrets in VITE variables. Use a trusted local session for the demo. State is shared across connected clients and resets discard history.
@@ -121,5 +121,5 @@ Tests live in backend/tests and frontend/tests. Project notes are in docs/ and b
 
 - **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. A live response passed validation and appeared beside the original in the React panel. Rate limits, timeouts and unchanged wording still fall back to the original.
 - **Graphify** is connected to this repository. The workspace `financial-market-microstructure-simulator` indexed `main` successfully (686 nodes: functions and files, 1 of 1 repositories indexed, 100% success). We use its code graph to trace callers, dependencies and change impact. Screenshot: [docs/assets/graphify-overview.png](docs/assets/graphify-overview.png). The index covers `main` only and the Free plan indexes only the README from documentation.
-- **ArgosX** scored the public surface on 13 December 2026. The [repository owner’s report](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/issues/35#issuecomment-7658684843) lists VibeScore **82/100**, Security **72/100**, UX **85/100**, Accessibility **89/100** and Performance **100/100**. The scan did not assess the backend. [PR #56](https://github.com/veen-does-code/Financial-Market-Microstructure-Simulator/pull/56) addressed findings. A fresh scan is recommended to measure the changes.
+- The [ArgosX report](https://getargosx.com/r/gdgedyrg) shows a VibeScore of **100/100**, up from **82/100**. Security, accessibility and performance each scored **100/100**. The assessment covered only the public surface and excluded the backend.
 - Gnani voice entry is deferred. Orders use the manual ticket.

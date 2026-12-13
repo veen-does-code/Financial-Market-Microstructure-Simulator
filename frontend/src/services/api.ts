@@ -1,5 +1,5 @@
 import type { OrderRequest } from "../types/market";
-export const fixtureMode = import.meta.env.VITE_DATA_MODE === "fixture" || new URLSearchParams(location.search).get("demo") === "1";
+export const fixtureMode = import.meta.env.VITE_DATA_MODE === "fixture" || new URLSearchParams(location.search).get("demo") !== "0";
 export const wsUrl =
   import.meta.env.VITE_WS_URL ||
   `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/market`;
