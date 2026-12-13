@@ -1,7 +1,7 @@
 import type { Trade } from "../types/market";
 export default function TradeTape({ trades }: { trades: Trade[] }) {
   return (
-    <div className="tape">
+    <div className="tape" tabIndex={0} role="region" aria-label="Recent trades (scrollable)">
       <table>
         <thead>
           <tr>

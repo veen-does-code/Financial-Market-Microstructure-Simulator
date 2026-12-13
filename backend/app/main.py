@@ -16,6 +16,7 @@ from app.api.engine_runtime import EngineRuntime
 from app.api.runtime import StubRuntime
 from app.api.simulation_runtime import SimulationRuntime
 from app.realtime.broadcaster import Broadcaster
+from app.security import SecurityHeadersMiddleware
 
 
 async def _market_loop(runtime: StubRuntime | EngineRuntime | SimulationRuntime) -> None:
@@ -63,6 +64,7 @@ def create_app(mode: str | None = None) -> FastAPI:
         allow_headers=["Content-Type"],
     )
 
+    api.add_middleware(SecurityHeadersMiddleware)
     api.include_router(orders.router)
     api.include_router(simulation.router)
     api.include_router(scenarios.router)
