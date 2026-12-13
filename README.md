@@ -117,9 +117,59 @@ A fresh macOS checkout was tested with Python 3.14 and Node 24. Windows still ne
 
 Tests live in backend/tests and frontend/tests. Project notes are in docs/ and backend CI is in .github/workflows/.
 
-## Sponsor status
+## Sponsor tracks used
 
-- **Featherless AI** is optional. After impact settles, the backend can send a bounded user execution summary to Qwen/Qwen2.5-7B-Instruct. Only approved wording changes that keep values in their original sentences are shown. The deterministic explanation always remains. A live response passed validation and appeared beside the original in the React panel. Rate limits, timeouts and unchanged wording still fall back to the original.
-- **Graphify** is connected to this repository. The workspace `financial-market-microstructure-simulator` indexed `main` successfully (686 nodes: functions and files, 1 of 1 repositories indexed, 100% success). We use its code graph to trace callers, dependencies and change impact. Screenshot: [docs/assets/graphify-overview.png](docs/assets/graphify-overview.png). The index covers `main` only and the Free plan indexes only the README from documentation.
-- The [ArgosX report](https://getargosx.com/r/gdgedyrg) shows a VibeScore of **100/100**, up from **82/100**. Security, accessibility and performance each scored **100/100**. The assessment covered only the public surface and excluded the backend.
-- Gnani voice entry is deferred. Orders use the manual ticket.
+Market Lab uses three sponsor technologies: Featherless AI, Graphify and ArgosX.
+
+| Sponsor | Where we used it | Purpose |
+| --- | --- | --- |
+| Featherless AI | Trade explanation panel | AI-powered explanations of order execution |
+| Graphify | Development and codebase analysis | Understanding code dependencies and integration |
+| ArgosX | Deployed website | Public-surface security, accessibility and performance assessment |
+
+### 1. Featherless AI
+
+**Where:** backend analytics and the frontend execution explanation panel.
+
+- Uses `Qwen/Qwen2.5-7B-Instruct` through the Featherless API.
+- Converts technical execution explanations into easier-to-understand language.
+- Validates financial numbers before any AI-generated narration is shown. Only approved wording changes that keep values in their original sentences are displayed.
+- Keeps the deterministic explanation whenever AI is unavailable, rate limited, times out or returns unchanged wording.
+
+**What to tell judges:** we use Featherless AI to make complex financial execution details understandable without compromising numerical accuracy.
+
+**How to see it:** open the live workspace, execute a market order, start the simulation and select the order explanation after the five-tick impact settles. The optional AI narration appears beside the original when it is available and validated. The API key is backend-only (`FEATHERLESS_API_KEY`).
+
+### 2. Graphify
+
+**Where:** repository analysis and development workflow.
+
+- Connected this GitHub repository to Graphify.
+- Indexed `main` with **686 nodes** (functions and files), 1 of 1 repositories, **100% indexing success**.
+- Used the code graph to understand function dependencies, callers and the impact of code changes.
+- Helped analyze how the matching engine, simulation, API and explanation engine fit together.
+
+**What to tell judges:** we used Graphify to understand our codebase architecture and dependencies, which made integration and debugging easier.
+
+**Evidence:**
+
+![Graphify code graph of the repository, showing the most connected parts: Engine, Simulation, NewOrder, main.tsx, EngineRuntime and SimConfig](docs/assets/graphify-graph.png)
+
+[Graphify indexing screenshot](docs/assets/graphify-overview.png). The index covers `main` only, and the Free plan indexes only the README from the documentation.
+
+### 3. ArgosX
+
+**Where:** security and quality assessment of the deployed application.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| VibeScore | 82 | 100 |
+| Security | 72 | 100 |
+| Accessibility | 89 | 100 |
+| Performance | 100 | 100 |
+
+The assessment covered the public surface only and excluded the backend. We addressed the findings by improving security headers, SEO metadata and accessibility.
+
+**What to tell judges:** we used ArgosX to assess and improve our deployed application, raising our public-surface VibeScore from 82 to 100.
+
+**Evidence:** [final ArgosX report](https://getargosx.com/r/gdgedyrg).
