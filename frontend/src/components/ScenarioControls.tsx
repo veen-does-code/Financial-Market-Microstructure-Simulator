@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fixtureMode, request } from "../services/api";
+import { request } from "../services/api";
 import type { Book } from "../types/market";
 
 const scenarios = [
@@ -32,7 +32,6 @@ export default function ScenarioControls({ enabled, book, scenario, onSimulation
     }
   }
   return <div className="space-y-3 p-3 text-xs" aria-busy={!!pending}>
-    {fixtureMode && <p className="muted">Open the live workspace to run experiments.</p>}
     <p role="status">{pending ? "Sending command…" : book?.simulation_status ?? "Waiting for simulation"}</p>
     <div className="grid grid-cols-3 gap-2">
       {["start", "pause", "reset"].map(action => <button className="bg-slate-800 capitalize" key={action}

@@ -76,7 +76,10 @@ def create_app(mode: str | None = None) -> FastAPI:
     @api.websocket("/ws/market")
     async def market_socket(socket: WebSocket) -> None:
         await socket.accept()
-        client = broadcaster.register(socket, runtime.snapshot_event())
+        initial_events = [runtime.snapshot_event()]
+        if isinstance(runtime, SimulationRuntime):
+            initial_events.append(broadcaster.envelope("metrics_update", runtime.run_id, runtime.metrics_payload()))
+        client = broadcaster.register(socket, *initial_events)
         try:
             while True:
                 await socket.receive_text()

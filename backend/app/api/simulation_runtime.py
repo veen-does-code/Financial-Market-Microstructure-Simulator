@@ -20,7 +20,9 @@ from app.simulation.scenarios import ScenarioEvent
 
 def _price_text(ticks: int | float | None) -> str | None:
     value = display_price(ticks)
-    return str(value) if value is not None else None
+    if value is None:
+        return None
+    return format(value, ".2f" if value.as_tuple().exponent >= -2 else "f")
 
 
 class SimulationRuntime(EngineRuntime):
@@ -85,7 +87,7 @@ class SimulationRuntime(EngineRuntime):
             "ends_tick": event.ends_tick,
         })
 
-    def _publish_metrics(self) -> None:
+    def metrics_payload(self) -> dict:
         snapshot = self.engine.snapshot(depth=10)
         metrics = market_metrics(snapshot, list(self.simulation_loop.recent_trades))
         payload = asdict(metrics)
@@ -96,7 +98,10 @@ class SimulationRuntime(EngineRuntime):
             str(Decimal(raw_vwap).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
             if raw_vwap is not None else None
         )  # Frontend summary field, rounded to 0.001 price units.
-        self.broadcaster.publish("metrics_update", self.run_id, payload)
+        return payload
+
+    def _publish_metrics(self) -> None:
+        self.broadcaster.publish("metrics_update", self.run_id, self.metrics_payload())
 
     def tick(self) -> None:
         if self.status is SimulationStatus.RUNNING:

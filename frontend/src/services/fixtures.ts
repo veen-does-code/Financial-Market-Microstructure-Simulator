@@ -16,7 +16,7 @@ const book: Book = {
   ],
   spread: "0.50",
 };
-export function replay(emit: (e: MarketEvent) => void) {
+export function replay(emit: (e: MarketEvent) => void, paused = () => false) {
   let i = 0;
   const prices = [
     "99.50",
@@ -68,6 +68,6 @@ export function replay(emit: (e: MarketEvent) => void) {
     payload: book,
   });
   for (let j = 0; j < 60; j++) trade();
-  const timer = setInterval(trade, 1000);
+  const timer = setInterval(() => { if (!paused()) trade(); }, 1000);
   return () => clearInterval(timer);
 }

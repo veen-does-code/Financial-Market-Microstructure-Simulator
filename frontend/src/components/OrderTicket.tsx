@@ -1,14 +1,21 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { Side, OrderRequest, ExplainedOrder } from "../types/market";
 import { fixtureMode, submitOrder } from "../services/api";
+import { validLimitPrice } from "../services/orderDrafts";
+import MarketTerm from "./MarketTerm";
+
+export type TicketSelection = { price: string; side: Side } | { draft: OrderRequest };
+
 export default function OrderTicket({
   enabled,
   selection,
   onSubmitted,
+  onSave,
 }: {
   enabled: boolean;
-  selection?: { price: string; side: Side; key: number };
+  selection?: TicketSelection;
   onSubmitted: (order: ExplainedOrder & { run_id: string }) => void;
+  onSave: (order: OrderRequest) => void;
 }) {
   const [side, S] = useState<Side>("BUY"),
     [type, T] = useState<OrderRequest["type"]>("MARKET"),
@@ -16,27 +23,39 @@ export default function OrderTicket({
     [price, P] = useState("100.00"),
     [message, M] = useState(""),
     [busy, B] = useState(false);
+  const quantityInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (selection) {
+    if (!selection) return;
+    if ("draft" in selection) {
+      const { draft } = selection;
+      S(draft.side);
+      T(draft.type);
+      Q(String(draft.quantity));
+      if (draft.limit_price) P(draft.limit_price);
+      M("Draft loaded. Review the ticket before submitting.");
+    } else {
       P(selection.price);
       S(selection.side);
       T("LIMIT");
+      M("");
     }
+    quantityInput.current?.focus();
   }, [selection]);
   return (
     <form
       className="space-y-3 p-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (busy || !enabled) return;
+        const saving = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "save";
+        if (busy || (!saving && !enabled)) return;
         const quantity = Number(qty);
         if (
           !Number.isSafeInteger(quantity) ||
           quantity <= 0 ||
           (type === "LIMIT" &&
-            (!/^\d+(\.\d+)?$/.test(price) || !/[1-9]/.test(price)))
+            !validLimitPrice(price))
         ) {
-          M("Enter a positive whole quantity and valid limit price.");
+          M("Enter a positive whole quantity and a positive limit price in ₹0.01 increments.");
           return;
         }
         const order: OrderRequest = {
@@ -46,6 +65,15 @@ export default function OrderTicket({
           quantity,
           ...(type === "LIMIT" ? { limit_price: price } : {}),
         };
+        if (saving) {
+          try {
+            onSave(order);
+            M("Draft saved in this browser.");
+          } catch {
+            M("Couldn’t save the draft. Check browser storage and try again.");
+          }
+          return;
+        }
         if (fixtureMode) {
           M(
             "Demo order checked. Open the live workspace to execute a trade.",
@@ -55,14 +83,14 @@ export default function OrderTicket({
         B(true);
         M("Submitting…");
         try {
-  const result = await submitOrder(order);
-  onSubmitted(result);
-  M("Order received. See your order explanation below.");
-} catch (err) {
-  M(String(err));
-} finally {
-  B(false);
-}
+          const result = await submitOrder(order);
+          onSubmitted(result);
+          M("Order received. See your order explanation below.");
+        } catch (err) {
+          M(String(err));
+        } finally {
+          B(false);
+        }
       }}
     >
       <div className="grid grid-cols-2 gap-2">
@@ -96,12 +124,13 @@ export default function OrderTicket({
       </label>
       <div className="ticket-note">
         {type === "MARKET"
-          ? "Trade at the best available prices."
-          : "Execute at your limit price or better."}
+          ? <>A <MarketTerm term="Market order" label="market order" /> trades at the best available prices.</>
+          : <>A <MarketTerm term="Limit order" label="limit order" /> trades at your limit price or better.</>}
       </div>
       <label>
         Quantity
         <input
+          ref={quantityInput}
           type="number"
           min="1"
           step="1"
@@ -139,6 +168,7 @@ export default function OrderTicket({
       >
         {busy ? "Submitting…" : fixtureMode ? "Check practice order" : `${side === "BUY" ? "Buy" : "Sell"} DEMO`}
       </button>
+      <button type="submit" value="save" disabled={busy} className="w-full bg-slate-800">Save draft</button>
       <p role="status" className="text-xs break-words muted">
         {message || (fixtureMode ? "Replay mode lets you check a practice order." : !enabled ? "Orders open when the exchange connects." : "Virtual funds only.")}
       </p>

@@ -33,18 +33,17 @@ class Broadcaster:
             payload=payload,
         ).model_dump(mode="json")
 
-    def register(self, socket: WebSocket, snapshot: dict[str, Any]) -> _Client:
+    def register(self, socket: WebSocket, snapshot: dict[str, Any], *initial_events: dict[str, Any]) -> _Client:
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(self._queue_size)
-        client = _Client(socket, queue, asyncio.create_task(self._write(socket, queue, snapshot)))
+        client = _Client(socket, queue, asyncio.create_task(self._write(socket, queue, snapshot, *initial_events)))
         self._clients.add(client)
         return client
 
-    async def _write(self, socket: WebSocket, queue: asyncio.Queue[dict[str, Any]],
-                     snapshot: dict[str, Any]) -> None:
+    async def _write(self, socket: WebSocket, queue: asyncio.Queue[dict[str, Any]], *initial_events: dict[str, Any]) -> None:
         try:
-            # Keep the reconnect snapshot outside the bounded queue so it
-            # remains the first message even during an immediate trade burst.
-            await socket.send_json(snapshot)
+            # Send the connection snapshot and its metrics before queued updates.
+            for message in initial_events:
+                await socket.send_json(message)
             while True:
                 message = await queue.get()
                 try:

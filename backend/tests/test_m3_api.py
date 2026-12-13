@@ -195,6 +195,11 @@ class SimulationIntegrationTests(unittest.TestCase):
             with client.websocket_connect("/ws/market") as socket:
                 snapshot = socket.receive_json()
                 response = client.post("/api/v1/scenarios/NEWS_SHOCK")
+                metrics = socket.receive_json()
+                self.assertEqual(metrics["event"], "metrics_update")
+                self.assertEqual(metrics["run_id"], snapshot["run_id"])
+                self.assertEqual(metrics["payload"]["spread"], snapshot["payload"]["spread"])
+                self.assertEqual(metrics["payload"]["mid"], "100.00")
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json(), {
                     "run_id": snapshot["run_id"], "scenario": "NEWS_SHOCK", "status": "STARTED",
