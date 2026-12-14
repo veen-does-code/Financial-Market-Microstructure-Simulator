@@ -9,8 +9,8 @@
 | M5 | Explainability, Sponsors and Demo Lead | `analytics/explain.py`, FillExplanation / ScenarioControls / MetricsPanel, README, demo, sponsor integrations |
 
 Fill in names:
-- M1: 
-- M2: 
+- M1: Aashir
+- M2: Naveen
 - M3: Pranav
-- M4: 
-- M5: 
+- M4: Krithiin
+- M5: Anish
